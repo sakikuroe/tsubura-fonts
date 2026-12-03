@@ -1,4 +1,4 @@
-# 源暎エムゴ v2 を元に、英字を Source Code Pro に替えた、等幅のフォントを作る（角はまだ丸めない）。
+# 源暎エムゴ v2 を元に、英字を Source Code Pro に替えた、角の丸い等幅のフォントを作る。
 #
 # 字の幅の決まり（docs/decisions.md）
 #   ・Unicode の「東アジアの幅」が W・F の字は全角（1 em）、ほかは半角（0.5 em）。罫線やギリシャ文字なども半角。
@@ -25,9 +25,13 @@
 #   ・等幅を崩す仕組みを外す：字の間を詰める指示（kern）、fi などの合字と ！！ などの組文字、結合文字の位置の指示（mark・mkmk）。
 #     か゚ などの半濁点の合字は、幅が崩れないので残す。
 #   ・小さい大きさでくっきり出すための指示（ヒンティング）を外す（輪郭を変えると合わなくなるため）。
+#   ・角を丸める（rounding.py）。丸みの半径は、太さごとの英字の縦の線の太さ×--round。へこんだ角は、その×--inner。
+#     源暎エムゴの字を縮めて入れた字は、縮めた倍率だけ、半径も小さくする（線も細く、形も小さくなっているため）。
+#     となりの字や上下の行とつながる字（罫線・_ など、枠の左右いっぱい・行の上下いっぱいに広がる字）の、端にある角は丸めない。
+#     --round 0 なら丸めない。
 #   ・名前を付け直す（元のフォントの予約された名前「源暎」「GenEi」「Source」は使わない）。著作権の表示は引き継ぐ。
 #
-# 使い方：uv run python -I build.py --weight Regular --latin tall
+# 使い方：uv run python -I build.py --weight Regular --latin tall --round 0.5 --inner 0.3
 import argparse
 import os
 import sys
@@ -40,8 +44,11 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
 import stems  # noqa: E402
+
+import rounding  # noqa: E402
 
 GENEI = os.path.expanduser('~/.local/share/fonts/genei-m-gothic/GenEiMGothic2-{}.ttf')
 SCP_VF = '/usr/share/fonts/adobe-source-code-pro/SourceCodeVF-Upright.otf'
@@ -160,8 +167,9 @@ def set_names(font, weight, latin):
 
 
 class Builder:
-    def __init__(self, weight, latin):
-        self.weight, self.latin = weight, latin
+    def __init__(self, weight, latin, round_=0.0, inner=0.3):
+        self.weight, self.latin, self.round, self.inner = weight, latin, round_, inner
+        self.shrink = {}       # 字の名前 → 源暎エムゴの字を縮めて入れた倍率（丸みの半径も、この倍率で小さくする）
         path = GENEI.format(weight)
         self.font = TTFont(path)
         self.orig = TTFont(path).getGlyphSet()       # 元の形（書き換えない）
@@ -175,6 +183,7 @@ class Builder:
         genei_cap = bounds(self.genei_rec(self.cmap[ord('H')]))[3]
         self.ky = self.kx if latin == 'small' else genei_cap / cap
         v_target, h_target = stems.measure(path)        # 源暎エムゴの英字の、縦の線と横の線の太さ
+        self.stem = v_target * FULL                      # 縦の線の太さ（フォントの単位）
         em = 1024 / 1000                                # 線の太さは em に対する割合。1 em の大きさの違い（1000 と 1024）を入れる
         self.wght_x = stems.solve(SCP_VF, v_target * em / self.kx, 0)
         self.wght_y = self.wght_x if latin == 'tall1' else stems.solve(SCP_VF, h_target * em / self.ky, 1)
@@ -245,6 +254,7 @@ class Builder:
             dx = {'right': FULL - adv, 'left': 0, 'center': (FULL - b[0] - b[2]) / 2}[plan[1]]
             return tt_glyph(rec, (1, 0, 0, 1, dx, 0), False), FULL
         if kind == 'gbox':         # 源暎エムゴにしかない罫線：横を半分にし、上下を行の高さにのばす
+            self.shrink[gname] = 0.5
             sy = (self.ascent - self.descent) / (EM_TOP - EM_BOTTOM)
             return tt_glyph(rec, (0.5, 0, 0, sy, 0, self.descent - EM_BOTTOM * sy), False), HALF
         if kind == 'mark':
@@ -254,6 +264,7 @@ class Builder:
                 lig = bounds(self.genei_rec('uni304B_uni309A'))[2] - FULL
                 return tt_glyph(rec, (1, 0, 0, 1, lig - b[2], 0), False), 0
             s = min(1, (HALF - 2 * MARGIN) / (b[2] - b[0]))     # ほかの結合文字：前の字（半角）の真ん中の上に置く
+            self.shrink[gname] = s
             cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
             return tt_glyph(rec, (s, 0, 0, s, -HALF / 2 - cx * s, cy - cy * s), False), 0
         if kind == 'fit':          # 源暎エムゴの字を、半角の枠に入れ直す
@@ -265,13 +276,44 @@ class Builder:
             if w <= room:          # 入るなら、形はそのまま、真ん中に置く
                 return tt_glyph(rec, (1, 0, 0, 1, HALF / 2 - cx, 0), False), HALF
             s = room / w
+            self.shrink[gname] = s
             if plan[1] == 'letter':   # 文字は、横だけ縮める（高さを、ほかの文字とそろえるため）
                 return tt_glyph(rec, (s, 0, 0, 1, HALF / 2 - cx * s, 0), False), HALF
             # 記号は、縦横を同じだけ縮める（○ などの形が崩れないように）
             return tt_glyph(rec, (s, 0, 0, s, HALF / 2 - cx * s, cy - cy * s), False), HALF
         raise ValueError(plan)
 
+    def round_all(self):
+        font = self.font
+        glyf, hmtx = font['glyf'], font['hmtx']
+        gs = font.getGlyphSet()
+        radius = self.stem * self.round
+        inner = radius * self.inner
+        new = {}
+        for gname in font.getGlyphOrder():
+            g = glyf[gname]
+            if not g.numberOfContours:
+                continue
+            adv = hmtx[gname][0]
+            g.recalcBounds(glyf)
+            span_x = adv > 0 and g.xMin <= rounding.EDGE and g.xMax >= adv - rounding.EDGE
+            span_y = g.yMin <= self.descent + rounding.EDGE and g.yMax >= self.ascent - rounding.EDGE
+
+            def keep(p, adv=adv, span_x=span_x, span_y=span_y):
+                # となりの字・上下の行とつながる字の、枠の端（とその外）にある角は丸めない
+                return ((span_x and (p[0] <= rounding.EDGE or p[0] >= adv - rounding.EDGE))
+                        or (span_y and (p[1] <= self.descent + rounding.EDGE or p[1] >= self.ascent - rounding.EDGE)))
+            k = self.shrink.get(gname, 1.0)
+            contours, filled_left = rounding.round_path(rounding.to_skia(gs[gname].draw), radius * k, inner * k, keep)
+            new[gname] = rounding.to_tt_glyph(contours, filled_left)
+        for gname, g in new.items():      # すべて丸め終えてから入れ替える（部品を使う字が、丸めた部品を読まないように）
+            glyf[gname] = g
+            g.recalcBounds(glyf)
+            hmtx[gname] = (hmtx[gname][0], g.xMin if g.numberOfContours else 0)
+        self.rounded = len(new)
+
     def build(self):
+        self.rounded = 0
         font = self.font
         glyf, hmtx = font['glyf'], font['hmtx']
         vmtx = font['vmtx'] if 'vmtx' in font else None
@@ -306,6 +348,8 @@ class Builder:
             font.setGlyphOrder(order + added)
         for new, (p, src) in work.items():
             g, adv = self.make(p, src)
+            if src in self.shrink and new != src:
+                self.shrink[new] = self.shrink.pop(src)
             glyf[new] = g
             g.recalcBounds(glyf)
             hmtx[new] = (adv, g.xMin if g.numberOfContours else 0)
@@ -339,6 +383,10 @@ class Builder:
                 del font[tag]
         font['gasp'].gaspRange = {0xFFFF: 0x000A}         # どの大きさでも、なめらかに描く
 
+        # ── 角を丸める ──
+        if self.round:
+            self.round_all()
+
         # ── 行の高さ ──
         hhea, os2 = font['hhea'], font['OS/2']
         hhea.ascent, hhea.descent, hhea.lineGap = self.ascent, self.descent, 0
@@ -349,21 +397,22 @@ class Builder:
         os2.usWinAscent, os2.usWinDescent = max(self.ascent, ymax), max(-self.descent, -ymin)   # Windows で字が切れないように
 
         # ── 名前と、等幅の印 ──
-        set_names(font, self.weight, self.latin)
+        tag = f'{self.latin}-r{round(self.round * 100):02d}' if self.round else self.latin
+        set_names(font, self.weight, tag)
         font['post'].isFixedPitch = 1
         os2.panose.bProportion = 9                         # 9＝等幅
         os2.xAvgCharWidth = HALF
         font['head'].fontRevision = 0.002
 
         os.makedirs(OUT, exist_ok=True)
-        path = os.path.join(OUT, f'{FAMILY.replace(" ", "")}-{self.latin}-{self.weight}.ttf')
+        path = os.path.join(OUT, f'{FAMILY.replace(" ", "")}-{tag}-{self.weight}.ttf')
         font.save(path)
         kinds = {}
         for p, _ in work.values():
             k = p[0] + ('-' + p[-1] if p[0] in ('scp', 'widen', 'fit', 'mark') else '')
             kinds[k] = kinds.get(k, 0) + 1
         print(f'{os.path.basename(path)}  英字 wght 横 {self.wght_x}・縦 {self.wght_y}  縦の倍率 {self.ky:.3f}  '
-              f'行 {self.ascent}/{self.descent}  外した合字 {self.dropped}  分けた字 {len(remap)}  作り直した字 {kinds}')
+              f'行 {self.ascent}/{self.descent}  丸めた字 {self.rounded}（半径 {self.stem * self.round:.0f}）  外した合字 {self.dropped}  分けた字 {len(remap)}  作り直した字 {kinds}')
         return path
 
 
@@ -371,5 +420,7 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--weight', default='Regular', choices=['Regular', 'Medium', 'Bold'])
     ap.add_argument('--latin', default='tall', choices=['tall', 'tall1', 'small'])
+    ap.add_argument('--round', type=float, default=0.0, help='丸みの半径（縦の線の太さに対する割合）。0 なら丸めない')
+    ap.add_argument('--inner', type=float, default=0.3, help='へこんだ角の丸みの半径（外向きの角の半径に対する割合）')
     a = ap.parse_args()
-    Builder(a.weight, a.latin).build()
+    Builder(a.weight, a.latin, a.round, a.inner).build()

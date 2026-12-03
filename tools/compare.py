@@ -1,11 +1,12 @@
 # 試作のフォントを、見本の文で並べて、1 枚の画像（out/compare.png）にする。
 #   ・out/ の RoundedMonoTrial-*.ttf を、ファイル名の順に並べる。参考に、Rounded Noto Code CJK JP と源暎エムゴも並べる。
 #   ・HTML を作り、chromium で画面を撮る（使っているフォントの字の形は、ブラウザーで見たときと同じになる）。
-# 使い方：uv run python -I tools/compare.py
+# 使い方：uv run python -I tools/compare.py ['out/RoundedMonoTrial-tall-r50-*.ttf']（並べるフォント。省くと out/ のすべて）
 import glob
 import html
 import os
 import subprocess
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'out')
@@ -29,7 +30,10 @@ SPECIMEN = '''┌──────┬──────┐  ╭────╮ 
 
 
 def main():
-    rows = [(os.path.basename(p)[:-4], f"url('file://{p}')") for p in sorted(glob.glob(os.path.join(OUT, 'RoundedMonoTrial-*.ttf')))]
+    pattern = sys.argv[1] if len(sys.argv) > 1 else os.path.join(OUT, 'RoundedMonoTrial-*.ttf')
+    order = {'Regular': 0, 'Medium': 1, 'Bold': 2}
+    files = sorted((os.path.abspath(p) for p in glob.glob(pattern)), key=lambda p: (p.rsplit('-', 1)[0], order.get(p[:-4].rsplit('-', 1)[1], 9)))
+    rows = [(os.path.basename(p)[:-4], f"url('file://{p}')") for p in files]
     faces, blocks = [], []
     for i, (label, src) in enumerate(rows):
         faces.append(f"@font-face{{font-family:F{i};src:{src}}}")
