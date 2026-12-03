@@ -1,5 +1,4 @@
-Tsubura Mono and Tsubura Sans are Modified Versions of the following fonts.
-
+Copyright (c) 2026 KUROE Saki
 Copyright (c) 2020-2021, o_tamon, with Reserved Font Name 'GenEi'.
 Copyright(c) 2017 M+ FONTS PROJECT.
 Copyright (c) 2017 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name 'Source'.

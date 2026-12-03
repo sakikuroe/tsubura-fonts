@@ -1,8 +1,8 @@
 # 配るためのフォントを、すべて作り直して確かめ、1 つの zip にまとめる（GitHub のリリースに載せるもの）。
-#   ・作るもの：Tsubura Mono R30・R40・R50 と Tsubura Sans R30。それぞれ Regular と Bold（全部で 8 つ）。
-#   ・等幅版は tools/verify.py で、字の幅の決まりのとおりかを確かめる。まちがいがあれば、zip は作らない。
+#   ・作るもの：Tsubura Mono と Tsubura Sans の R30・R40・R50。それぞれ Regular と Bold（全部で 12）。
+#   ・12 すべてを tools/verify.py で確かめる（名前・版・太さの印・かなのはみ出し。等幅版は字の幅も）。まちがいがあれば、zip は作らない。
 #   ・zip には、フォントと、フォントのライセンス（OFL.txt）を入れる。
-# 使い方：uv run python -I tools/release.py → out/tsubura-fonts-<版>.zip（4 つずつ並べて作るので、3〜4 分ほど）
+# 使い方：uv run python tools/release.py → out/tsubura-fonts-<版>.zip（4 つずつ並べて作る。11 分ほど）
 import os
 import subprocess
 import sys
@@ -15,7 +15,7 @@ from build import OUT, VERSION  # noqa: E402
 
 # (等幅ではない版か, 丸めの強さ, ファイル名の頭)
 FAMILIES = [(False, 0.3, 'TsuburaMono-R30'), (False, 0.4, 'TsuburaMono-R40'), (False, 0.5, 'TsuburaMono-R50'),
-            (True, 0.3, 'TsuburaSans-R30')]
+            (True, 0.3, 'TsuburaSans-R30'), (True, 0.4, 'TsuburaSans-R40'), (True, 0.5, 'TsuburaSans-R50')]
 WEIGHTS = ['Regular', 'Bold']
 
 
@@ -32,8 +32,7 @@ def main():
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(build, jobs))
     files = [os.path.join(OUT, f'{stem}-{w}.ttf') for _, _, stem, w in jobs]
-    mono = [f for f in files if 'Mono' in os.path.basename(f)]
-    subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'verify.py'), *mono], check=True, cwd=ROOT)
+    subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'verify.py'), *files], check=True, cwd=ROOT)
     path = os.path.join(OUT, f'tsubura-fonts-{VERSION}.zip')
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in files:

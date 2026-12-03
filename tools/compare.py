@@ -1,7 +1,7 @@
 # 試作のフォントを、見本の文で並べて、1 枚の画像（out/compare.png）にする。
 #   ・out/ の TsuburaMono-*.ttf を、ファイル名の順に並べる。参考に、元の源暎エムゴ（source_fonts/）も並べる。
 #   ・HTML を作り、chromium で画面を撮る（使っているフォントの字の形は、ブラウザーで見たときと同じになる）。
-# 使い方：uv run python -I tools/compare.py ['out/TsuburaMono-R40-*.ttf']（並べるフォント。省くと out/TsuburaMono-*.ttf のすべて）
+# 使い方：uv run python tools/compare.py ['out/TsuburaMono-R40-*.ttf']（並べるフォント。省くと out/TsuburaMono-*.ttf のすべて）
 import glob
 import html
 import os

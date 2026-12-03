@@ -1,7 +1,7 @@
 # 丸めた字が壊れていないかを、数で確かめる（丸める前のフォントと比べる）。
 #   ・面積の比（丸めた後÷前）：角を削るので、ふつうは少し減る。大きく増えたり減ったりした字は、壊れているかもしれない。
 #   ・尖った角が残る字：となりの輪郭とくっついて、新しい角ができていないか（重なりをまとめ直して数える）。
-# 使い方：uv run python -I tools/audit_rounding.py 丸める前.ttf 丸めた後.ttf [調べる字の数]
+# 使い方：uv run python tools/audit_rounding.py 丸める前.ttf 丸めた後.ttf [調べる字の数]
 import math
 import os
 import random

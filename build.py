@@ -9,6 +9,7 @@
 # かなと漢字の大きさ（SCALE）
 #   BIZ UDゴシックの漢字は源暎エムゴのかなより大きめなので、漢字を少し縮め、かなを少し大きくして釣り合わせる。
 #   字の枠の真ん中を中心に、縦横を同じ倍率で拡大・縮小する。Bold の倍率は、かなと漢字の高さの比が Regular と同じになるように決めた。
+#   大きくして全角の枠の左右からはみ出すかな（右端に濁点がある が・ぜ など）は、大きさを変えずに、枠に収まるまで横にずらす。
 #   BIZ UDゴシックにない漢字（JIS 第1〜第4水準の外の約 3,300 字）は、源暎エムゴの漢字をそのまま使う（大きさは、縮めた BIZ UDゴシックの漢字とほぼ同じ）。
 #
 # 字の幅の決まり（docs/design.md）
@@ -31,6 +32,8 @@
 # そのほか
 #   ・行の高さ：漢字の枠（上 0.88 em・下 0.12 em）を、上下に同じだけ広げて、英字の下（p や g）が欠けないようにする。
 #     罫線は、その行の高さいっぱいに描いて、上下の行とつながるようにする。
+#     Powerline の区切りの三角（U+E0B0〜E0B3）は、Source Code Pro の行に対する大きさと位置のまま、この行に合わせる。
+#     Windows が使う行の高さ（usWin）も同じ値にする（Regular と Bold でも同じ）。
 #   ・等幅を崩す仕組みを外す：字の間を詰める指示（kern）、fi などの合字と ！！ などの組文字、結合文字の位置の指示（mark・mkmk）。
 #     か゚ などの半濁点の合字は、幅が崩れないので残す。
 #   ・小さい大きさでくっきり出すための指示（ヒンティング）を外す（輪郭を変えると合わなくなるため）。
@@ -38,11 +41,13 @@
 #     源暎エムゴの字を縮めて入れた字は、縮めた倍率だけ、半径も小さくする（線も細く、形も小さくなっているため）。
 #     となりの字や上下の行とつながる字（罫線・_ など、枠の左右いっぱい・行の上下いっぱいに広がる字）の、端にある角は丸めない。
 #     --round 0 なら丸めない。
-#   ・名前を付け直す（元のフォントの予約された名前「源暎」「GenEi」「Source」と、商標「BIZ UDGothic」は使わない）。著作権の表示は引き継ぐ。
+#   ・名前を付け直す（元のフォントの予約された名前「源暎」「GenEi」「Source」と、商標「BIZ UDGothic」は使わない）。
+#     著作権の表示は、このフォントの表示（AUTHOR）の後ろに、元のフォントの表示を引き継ぐ。
+#     太さの印（Regular は 400、Bold は 700）を付け直す（Bold は源暎エムゴ Medium から作るため、元の印は 500）。
 #     元のフォントの作者を指す情報（作った会社の印、作者のウェブサイト）は消す（このフォントを、元の作者が作ったと思われないように）。
 #
-# 使い方：uv run python -I build.py --weight Regular --round 0.4      → out/TsuburaMono-R40-Regular.ttf
-# 　　　　uv run python -I build.py --sans --weight Regular --round 0.3 → out/TsuburaSans-R30-Regular.ttf（等幅ではない版）
+# 使い方：uv run python build.py --weight Regular --round 0.4      → out/TsuburaMono-R40-Regular.ttf
+# 　　　　uv run python build.py --sans --weight Regular --round 0.3 → out/TsuburaSans-R30-Regular.ttf（等幅ではない版）
 import argparse
 import os
 import sys
@@ -69,7 +74,8 @@ OUT = os.path.join(ROOT, 'out')
 HALF, FULL = 512, 1024
 EM_TOP, EM_BOTTOM = 901, -123      # 漢字の枠の上と下（源暎エムゴの行の高さ）
 FAMILY = 'Tsubura Mono'            # 「つぶら」：丸くてかわいい
-VERSION = '0.003'                  # フォントの版。変えたら、配る前にここを上げる
+VERSION = '1.000'                  # フォントの版。変えたら、配る前にここを上げる
+AUTHOR = 'Copyright (c) 2026 KUROE Saki'   # このフォントの著作権の表示（元のフォントの表示の前に置く）
 SANS = 'Tsubura Sans'              # 等幅ではない版（文章用）。英字は源暎エムゴのまま、字ごとの幅も元のまま
 EM_CENTER = (EM_TOP + EM_BOTTOM) / 2   # 字の枠の、縦の真ん中
 
@@ -104,6 +110,19 @@ def is_box(cp):
     return 0x2500 <= cp <= 0x259F       # 罫線とブロック
 
 
+def is_powerline(cp):
+    return 0xE0B0 <= cp <= 0xE0B3       # Powerline の区切りの三角（端末のプロンプトで、色の帯を区切る字）
+
+
+def scp_mode(cp, t):
+    """Source Code Pro の字の入れ方：box（罫線）・line（Powerline の区切り）・mark（結合文字）・text（ほか）。"""
+    if is_box(cp):
+        return 'box'
+    if is_powerline(cp):
+        return 'line'
+    return 'mark' if t == 0 else 'text'
+
+
 def is_kanji(cp):
     return 0x4E00 <= cp <= 0x9FFF or 0x3400 <= cp <= 0x4DBF or 0xF900 <= cp <= 0xFAFF or 0x20000 <= cp <= 0x3FFFF
 
@@ -120,6 +139,20 @@ def kana_kind(cp):
 def around_center(k, base=1.0):
     """字の枠の真ん中を中心に、k 倍にする行列（base は、元のフォントの 1 em を 1024 にそろえる倍率）。"""
     return (base * k, 0, 0, base * k, HALF * (1 - k), EM_CENTER * (1 - k))
+
+
+def fit_center(k, b):
+    """around_center(k) と同じく大きくし、全角の枠（0〜1024）の左右からはみ出すなら、はみ出す分だけ横にずらす行列。
+    かなを大きくすると、右端に近い濁点（が・ぜ など）が枠の外に出る。端末では枠の外が切れたり、となりの字に重なったりするので、
+    大きさは変えずに、枠の中へ戻す（b は大きくする前の字の範囲。枠より広い字は、ずらしても収まらないので、そのまま）。"""
+    m = around_center(k)
+    if b is None:
+        return m
+    x0, x1 = b[0] * k + m[4], b[2] * k + m[4]
+    dx = 0
+    if x1 - x0 <= FULL:
+        dx = FULL - x1 if x1 > FULL else (-x0 if x0 < 0 else 0)
+    return (m[0], 0, 0, m[3], m[4] + dx, m[5])
 
 
 def bounds(rec):
@@ -230,6 +263,7 @@ class Builder:
         # ── Source Code Pro の大きさと太さを決める ──
         vf = TTFont(SCP_VF)
         self.vcmap = vf.getBestCmap()
+        self.scp_ascent, self.scp_descent = vf['hhea'].ascent, vf['hhea'].descent     # Source Code Pro の行の上と下
         self.kx = HALF / 600
         cap = bounds(self.scp_rec_at(vf.getGlyphSet(location={'wght': 400}), ord('H')))[3]
         genei_cap = bounds(self.genei_rec(self.cmap[ord('H')]))[3]
@@ -283,7 +317,7 @@ class Builder:
         t = target_width(cp)
         in_scp = cp in self.vcmap and not (0xFF61 <= cp <= 0xFF9F)
         if 0x20 <= cp < 0x7F or (t == HALF and in_scp):
-            return ('scp', cp, 'box' if is_box(cp) else 'text')
+            return ('scp', cp, scp_mode(cp, t))
         if t == 0 and in_scp:
             return ('scp', cp, 'mark')
         if is_kanji(cp) and cp in self.biz_cmap:
@@ -310,6 +344,9 @@ class Builder:
             if mode == 'box':      # 罫線：Source Code Pro の行の上下（-400〜1000）を、この行の上下にのばす
                 sy = (self.ascent - self.descent) / 1400
                 return tt_glyph(rec, (self.kx, 0, 0, sy, 0, self.descent + 400 * sy), True), HALF
+            if mode == 'line':     # Powerline の区切り：Source Code Pro の行に対する大きさと位置のまま、この行に合わせる
+                sy = (self.ascent - self.descent) / (self.scp_ascent - self.scp_descent)
+                return tt_glyph(rec, (self.kx, 0, 0, sy, 0, self.descent - self.scp_descent * sy), True), HALF
             dx = 0
             if mode == 'mark':     # 結合文字：前の字（半角）の上に重ねる
                 b = bounds(rec)
@@ -322,10 +359,10 @@ class Builder:
         rec = self.genei_rec(gname)
         b = bounds(rec)
         adv = self.font['hmtx'][gname][0]
-        if kind == 'kana':         # 源暎エムゴのかな：枠の真ん中を中心に、拡大・縮小する
+        if kind == 'kana':         # 源暎エムゴのかな：枠の真ん中を中心に、拡大・縮小する（はみ出す字は、枠の中へずらす）
             k = self.scale[plan[1]]
             self.shrink[gname] = min(1.0, k)
-            return tt_glyph(rec, around_center(k), False), FULL
+            return tt_glyph(rec, fit_center(k, b), False), FULL
         if kind == 'widen':
             if b is None:
                 return tt_glyph(rec, (1, 0, 0, 1, 0, 0), False), FULL
@@ -339,7 +376,9 @@ class Builder:
             if b is None:
                 return tt_glyph(rec, (1, 0, 0, 1, 0, 0), False), 0
             if plan[1] == 'kana':  # 半濁点・濁点：か゚ の合字と同じく、前のかなの右上に置く（合字も、かなと同じ倍率で大きくする）
-                lig = HALF + (bounds(self.genei_rec('uni304B_uni309A'))[2] - HALF) * self.scale['hira'] - FULL
+                lb = bounds(self.genei_rec('uni304B_uni309A'))
+                m = fit_center(self.scale['hira'], lb)
+                lig = lb[2] * m[0] + m[4] - FULL
                 return tt_glyph(rec, (1, 0, 0, 1, lig - b[2], 0), False), 0
             s = min(1, (HALF - 2 * MARGIN) / (b[2] - b[0]))     # ほかの結合文字：前の字（半角）の真ん中の上に置く
             self.shrink[gname] = s
@@ -450,7 +489,8 @@ class Builder:
             if gname.endswith('_uni309A') and gname.startswith('uni'):
                 kind = kana_kind(int(gname[3:7], 16))
                 if kind and self.scale[kind] != 1:
-                    g = tt_glyph(self.genei_rec(gname), around_center(self.scale[kind]), False)
+                    rec = self.genei_rec(gname)
+                    g = tt_glyph(rec, fit_center(self.scale[kind], bounds(rec)), False)
                     self.shrink[gname] = min(1.0, self.scale[kind])
                     glyf[gname] = g
                     g.recalcBounds(glyf)
@@ -472,7 +512,7 @@ class Builder:
             if t == FULL:
                 continue
             new = f'scp.u{cp:04X}'
-            g, adv = self.make(('scp', cp, 'box' if is_box(cp) else 'mark' if t == 0 else 'text'), None)
+            g, adv = self.make(('scp', cp, scp_mode(cp, t)), None)
             font.setGlyphOrder(font.getGlyphOrder() + [new])
             glyf[new] = g
             g.recalcBounds(glyf)
@@ -535,22 +575,27 @@ class Builder:
             hhea.ascent, hhea.descent, hhea.lineGap = self.ascent, self.descent, 0
             os2.sTypoAscender, os2.sTypoDescender = EM_TOP, EM_BOTTOM          # 漢字の枠（日本語のフォントの習わし）
             os2.sTypoLineGap = (self.ascent - self.descent) - (EM_TOP - EM_BOTTOM)
-        ymax = max(glyf[n].yMax for n in glyf.keys() if glyf[n].numberOfContours)
-        ymin = min(glyf[n].yMin for n in glyf.keys() if glyf[n].numberOfContours)
-        if not self.sans:       # 等幅ではない版は、Windows での行の高さも源暎エムゴのままにする（この値は Windows の行の高さにも使われるため）
-            os2.usWinAscent, os2.usWinDescent = max(self.ascent, ymax), max(-self.descent, -ymin)   # Windows で字が切れないように
+            # Windows は、この値を行の高さに使う。ほかの OS と同じ高さにし、Regular と Bold でもそろえる（罫線がつながるように）。
+            # 行からはみ出す字（アクセントを重ねた大文字など）は、古い描き方（GDI）では端が切れる。Source Code Pro も同じ作り。
+            os2.usWinAscent, os2.usWinDescent = self.ascent, -self.descent
 
         # ── 名前と、等幅の印 ──
         r_tag = f'R{round(self.round * 100):02d}'
         if self.sans:
             family = f'{SANS} {r_tag}'
-            copyright_ = font['name'].getDebugName(0) + ' | ' + self.biz['name'].getDebugName(0)
+            copyright_ = ' | '.join([AUTHOR, font['name'].getDebugName(0), self.biz['name'].getDebugName(0)])
         else:
             # 丸めの強さごとに別の名前にして、並べて入れられるようにする（例：Tsubura Mono R40）
             family = f'{FAMILY} {r_tag}'
-            copyright_ = ' | '.join([font['name'].getDebugName(0), self.biz['name'].getDebugName(0),
+            copyright_ = ' | '.join([AUTHOR, font['name'].getDebugName(0), self.biz['name'].getDebugName(0),
                                      TTFont(SCP_VF)['name'].getDebugName(0)])
         set_names(font, self.weight, family, copyright_)
+        # 太さの印。Bold は源暎エムゴ Medium から作るので、元の印（太さ 500）のままだと、アプリに Medium と伝わってしまう
+        bold = self.weight == 'Bold'
+        os2.usWeightClass = 700 if bold else 400
+        os2.fsSelection = (os2.fsSelection & ~0b1100001) | (1 << 5 if bold else 1 << 6)   # 5 番目が Bold、6 番目が Regular の印
+        font['head'].macStyle = (font['head'].macStyle & ~0b11) | (1 if bold else 0)    # Mac 用の Bold の印
+        os2.panose.bWeight = 8 if bold else 5                                           # PANOSE の太さ（8＝Bold、5＝Book）
         if not self.sans:
             font['post'].isFixedPitch = 1
             os2.panose.bProportion = 9                         # 9＝等幅

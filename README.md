@@ -9,6 +9,8 @@
 - かなと漢字の大きさを、並べたときに釣り合うように調整しています。
 - どれも Regular と Bold があります。
 
+![見本](docs/images/sample.png)
+
 ### バリエーション
 
 | フォント名 | 種類 | 丸め |
@@ -17,6 +19,8 @@
 | Tsubura Mono R40 | 等幅 | 中くらい |
 | Tsubura Mono R50 | 等幅 | 強い |
 | Tsubura Sans R30 | 等幅ではない | 弱い |
+| Tsubura Sans R40 | 等幅ではない | 中くらい |
+| Tsubura Sans R50 | 等幅ではない | 強い |
 
 ## インストール
 
@@ -27,19 +31,27 @@
 [uv](https://docs.astral.sh/uv/) が必要です。元のフォントは `source_fonts/` に入っています。
 
 ```sh
-uv run python -I tools/release.py                               # 8 つのフォントをすべて作って確かめ、out/tsubura-fonts-<版>.zip にまとめる
-uv run python -I build.py --weight Regular --round 0.4          # 1 つだけ作る（out/TsuburaMono-R40-Regular.ttf）
-uv run python -I build.py --sans --weight Regular --round 0.3   # out/TsuburaSans-R30-Regular.ttf
+uv run python tools/release.py                              # 12 のフォントをすべて作って確かめ、out/tsubura-fonts-<版>.zip にまとめる
+uv run python build.py --weight Regular --round 0.4         # 1 つだけ作る（out/TsuburaMono-R40-Regular.ttf）
+uv run python build.py --sans --weight Regular --round 0.3  # 等幅ではない版を 1 つだけ作る（out/TsuburaSans-R30-Regular.ttf）
 ```
 
-1 つのフォントを作るのに 1 分半ほどかかります。
+1 つのフォントを作るのに 3 分ほどかかります。
 
 ### テスト
 
 ```sh
-uv run pytest                                                   # 丸めの形のテスト
-uv run python -I tools/verify.py out/TsuburaMono-*.ttf          # 等幅版の字の幅を確かめる
-uv run python -I tools/compare.py 'out/TsuburaMono-R40-*.ttf'   # 見本の画像（out/compare.png）を作る。chromium と ImageMagick が必要
+uv run pytest                            # 丸めの形のテスト
+uv run python tools/verify.py out/*.ttf  # 名前・版・太さの印・かなのはみ出しと、等幅版の字の幅を確かめる
+```
+
+### 画像
+
+chromium と ImageMagick が必要です。
+
+```sh
+uv run python tools/sample.py                                # README の見本の画像（docs/images/sample.png）を作り直す
+uv run python tools/compare.py 'out/TsuburaMono-R40-*.ttf'   # 見比べる画像（out/compare.png）を作る
 ```
 
 作り方の詳細と、そう決めた理由は [docs/design.md](docs/design.md) にあります。
