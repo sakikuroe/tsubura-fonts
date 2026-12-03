@@ -43,6 +43,7 @@
 #   ・名前を付け直す（元のフォントの予約された名前「源暎」「GenEi」「Source」は使わない）。著作権の表示は引き継ぐ。
 #
 # 使い方：uv run python -I build.py --weight Regular --round 0.4      → out/TsuburaMono-R40-Regular.ttf
+# 　　　　uv run python -I build.py --sans --weight Regular --round 0.3 → out/TsuburaSans-R30-Regular.ttf（等幅ではない版）
 import argparse
 import os
 import sys
@@ -68,6 +69,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
 HALF, FULL = 512, 1024
 EM_TOP, EM_BOTTOM = 901, -123      # 漢字の枠の上と下（源暎エムゴの行の高さ）
 FAMILY = 'Tsubura Mono'            # 「つぶら」：丸くてかわいい
+SANS = 'Tsubura Sans'              # 等幅ではない版（文章用）。英字は源暎エムゴのまま、字ごとの幅も元のまま
 TRIAL = 'Rounded Mono Trial'       # 漢字も源暎エムゴのまま作るとき（--kanji genei）の、仮の名前
 EM_CENTER = (EM_TOP + EM_BOTTOM) / 2   # 字の枠の、縦の真ん中
 
@@ -205,8 +207,8 @@ def set_names(font, weight, family, copyright_):
 
 
 class Builder:
-    def __init__(self, weight, latin, round_=0.0, inner=0.3, kanji='biz'):
-        self.weight, self.latin, self.round, self.inner = weight, latin, round_, inner
+    def __init__(self, weight, latin, round_=0.0, inner=0.3, kanji='biz', sans=False):
+        self.weight, self.latin, self.round, self.inner, self.sans = weight, latin, round_, inner, sans
         self.shrink = {}       # 字の名前 → 字を縮めて入れた倍率（丸みの半径も、この倍率で小さくする）
         self.biz = None
         if kanji == 'biz':
@@ -221,6 +223,12 @@ class Builder:
         self.font = TTFont(path)
         self.orig = TTFont(path).getGlyphSet()       # 元の形（書き換えない）
         self.cmap = self.font.getBestCmap()
+        if sans:
+            # 等幅ではない版：Source Code Pro は使わない。行の高さは源暎エムゴのまま。丸みの半径は、源暎エムゴの英字の縦の線から決める
+            self.vcmap = {}
+            self.stem = stems.measure(path)[0] * FULL
+            self.ascent, self.descent = self.font['hhea'].ascent, self.font['hhea'].descent
+            return
 
         # ── Source Code Pro の大きさと太さを決める ──
         vf = TTFont(SCP_VF)
@@ -268,6 +276,13 @@ class Builder:
         """(作り方, …) を返す。同じ作り方になる字は、1 つの字の形を分け合える。"""
         gname = self.cmap[cp]
         adv = self.font['hmtx'][gname][0]
+        if self.sans:      # 等幅ではない版：漢字を BIZ UDゴシックに替え、かなの大きさを釣り合わせるだけ。ほかの字は元のまま
+            if is_kanji(cp) and cp in self.biz_cmap:
+                return ('biz', cp)
+            kind = kana_kind(cp)
+            if kind and adv == FULL and self.scale[kind] != 1:
+                return ('kana', kind)
+            return ('keep',)
         t = target_width(cp)
         in_scp = cp in self.vcmap and not (0xFF61 <= cp <= 0xFF9F)
         if 0x20 <= cp < 0x7F or (t == HALF and in_scp):
@@ -498,11 +513,13 @@ class Builder:
                 glyf[gname] = tt_glyph(self.genei_rec(gname), (1, 0, 0, 1, 0, 0), False)
                 glyf[gname].recalcBounds(glyf)
 
-        # ── 等幅を崩す仕組みを外す ──
-        drop_features(font['GPOS'].table, {'kern', 'mark', 'mkmk'})
-        self.dropped = keep_kana_ligatures(font['GSUB'].table)
-        if 'kern' in font:
-            del font['kern']
+        # ── 等幅を崩す仕組みを外す（等幅ではない版では、字詰めも合字も元のまま残す） ──
+        self.dropped = 0
+        if not self.sans:
+            drop_features(font['GPOS'].table, {'kern', 'mark', 'mkmk'})
+            self.dropped = keep_kana_ligatures(font['GSUB'].table)
+            if 'kern' in font:
+                del font['kern']
 
         # ── ヒンティングを外す ──
         for gname in glyf.keys():
@@ -516,17 +533,23 @@ class Builder:
         if self.round:
             self.round_all()
 
-        # ── 行の高さ ──
+        # ── 行の高さ（等幅ではない版は、源暎エムゴのまま） ──
         hhea, os2 = font['hhea'], font['OS/2']
-        hhea.ascent, hhea.descent, hhea.lineGap = self.ascent, self.descent, 0
-        os2.sTypoAscender, os2.sTypoDescender = EM_TOP, EM_BOTTOM          # 漢字の枠（日本語のフォントの習わし）
-        os2.sTypoLineGap = (self.ascent - self.descent) - (EM_TOP - EM_BOTTOM)
+        if not self.sans:
+            hhea.ascent, hhea.descent, hhea.lineGap = self.ascent, self.descent, 0
+            os2.sTypoAscender, os2.sTypoDescender = EM_TOP, EM_BOTTOM          # 漢字の枠（日本語のフォントの習わし）
+            os2.sTypoLineGap = (self.ascent - self.descent) - (EM_TOP - EM_BOTTOM)
         ymax = max(glyf[n].yMax for n in glyf.keys() if glyf[n].numberOfContours)
         ymin = min(glyf[n].yMin for n in glyf.keys() if glyf[n].numberOfContours)
-        os2.usWinAscent, os2.usWinDescent = max(self.ascent, ymax), max(-self.descent, -ymin)   # Windows で字が切れないように
+        if not self.sans:       # 等幅ではない版は、Windows での行の高さも源暎エムゴのままにする（この値は Windows の行の高さにも使われるため）
+            os2.usWinAscent, os2.usWinDescent = max(self.ascent, ymax), max(-self.descent, -ymin)   # Windows で字が切れないように
 
         # ── 名前と、等幅の印 ──
-        if self.biz:
+        r_tag = f'R{round(self.round * 100):02d}'
+        if self.sans:
+            family = f'{SANS} {r_tag}'
+            copyright_ = font['name'].getDebugName(0) + ' | ' + self.biz['name'].getDebugName(0)
+        elif self.biz:
             # 丸めの強さごとに別の名前にして、並べて入れられるようにする（例：Tsubura Mono R40）
             family = f'{FAMILY} R{round(self.round * 100):02d}' if self.round else f'{FAMILY} R00'
             copyright_ = ' | '.join([font['name'].getDebugName(0), self.biz['name'].getDebugName(0),
@@ -536,20 +559,22 @@ class Builder:
             family = f'{TRIAL} {tag}'
             copyright_ = font['name'].getDebugName(0) + ' | ' + TTFont(SCP_VF)['name'].getDebugName(0)
         set_names(font, self.weight, family, copyright_)
-        font['post'].isFixedPitch = 1
-        os2.panose.bProportion = 9                         # 9＝等幅
-        os2.xAvgCharWidth = HALF
+        if not self.sans:
+            font['post'].isFixedPitch = 1
+            os2.panose.bProportion = 9                         # 9＝等幅
+            os2.xAvgCharWidth = HALF
         font['head'].fontRevision = 0.003
 
         os.makedirs(OUT, exist_ok=True)
-        stem = f'{FAMILY.replace(" ", "")}-{family.split()[-1]}' if self.biz else f'{TRIAL.replace(" ", "")}-{tag}'
+        stem = f'{family.replace(" ", "")[:-3]}-{r_tag}' if self.biz else f'{TRIAL.replace(" ", "")}-{tag}'
         path = os.path.join(OUT, f'{stem}-{self.weight}.ttf')      # 例：TsuburaMono-R40-Regular.ttf
         font.save(path)
         kinds = {}
         for p, _ in work.values():
             k = p[0] + ('-' + p[-1] if p[0] in ('scp', 'widen', 'fit', 'mark') else '')
             kinds[k] = kinds.get(k, 0) + 1
-        print(f'{os.path.basename(path)}  英字 wght 横 {self.wght_x}・縦 {self.wght_y}  縦の倍率 {self.ky:.3f}  '
+        latin = '英字 源暎エムゴのまま' if self.sans else f'英字 wght 横 {self.wght_x}・縦 {self.wght_y}  縦の倍率 {self.ky:.3f}'
+        print(f'{os.path.basename(path)}  {latin}  '
               f'行 {self.ascent}/{self.descent}  丸めた字 {self.rounded}（半径 {self.stem * self.round:.0f}）  外した合字 {self.dropped}  足した字 {len(self.added)}  分けた字 {len(remap)}  作り直した字 {kinds}')
         return path
 
@@ -560,9 +585,12 @@ if __name__ == '__main__':
                     help='Regular か Bold（--kanji biz）。--kanji genei なら Medium も選べる')
     ap.add_argument('--kanji', default='biz', choices=['biz', 'genei'], help='漢字を BIZ UDゴシックから取るか、源暎エムゴのままにするか')
     ap.add_argument('--latin', default='tall', choices=['tall', 'tall1', 'small'])
+    ap.add_argument('--sans', action='store_true', help='等幅ではない版（Tsubura Sans）を作る。英字は源暎エムゴのまま')
     ap.add_argument('--round', type=float, default=0.0, help='丸みの半径（縦の線の太さに対する割合）。0 なら丸めない')
     ap.add_argument('--inner', type=float, default=0.3, help='へこんだ角の丸みの半径（外向きの角の半径に対する割合）')
     a = ap.parse_args()
     if a.kanji == 'biz' and a.weight not in PAIRS:
         ap.error('--kanji biz では、--weight は Regular か Bold')
-    Builder(a.weight, a.latin, a.round, a.inner, a.kanji).build()
+    if a.sans and a.kanji != 'biz':
+        ap.error('--sans は --kanji biz でだけ使える')
+    Builder(a.weight, a.latin, a.round, a.inner, a.kanji, a.sans).build()
