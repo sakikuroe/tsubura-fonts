@@ -61,6 +61,7 @@ FAMILY = 'Rounded Mono Trial'      # 仮の名前
 OPENING = set('〈《「『【〔〖〘〚〝（｟〈')
 LEFT = set('、。〉》」』】〕〗〙〛〞〟）｠〉゛゜')
 MARGIN = 32                        # 半角の枠に入れ直すときの、左右の空き
+STRETCH = 1.5                      # 半角に縮める記号で、縦を、横の倍率の何倍まで残すか
 
 
 def target_width(cp):
@@ -279,8 +280,10 @@ class Builder:
             self.shrink[gname] = s
             if plan[1] == 'letter':   # 文字は、横だけ縮める（高さを、ほかの文字とそろえるため）
                 return tt_glyph(rec, (s, 0, 0, 1, HALF / 2 - cx * s, 0), False), HALF
-            # 記号は、縦横を同じだけ縮める（○ などの形が崩れないように）
-            return tt_glyph(rec, (s, 0, 0, s, HALF / 2 - cx * s, cy - cy * s), False), HALF
+            # 記号は、縦を、横の STRETCH 倍まで縮めずに残す（縦横を同じだけ縮めると、① ★ ※ が小さすぎて読めないため）。
+            # ○ は少し縦長になるが、読みやすさを先にする。縮めた倍率（丸みの半径に使う）は、縦と横の小さいほう。
+            sy = min(1, s * STRETCH)
+            return tt_glyph(rec, (s, 0, 0, sy, HALF / 2 - cx * s, cy - cy * sy), False), HALF
         raise ValueError(plan)
 
     def round_all(self):
@@ -362,6 +365,26 @@ class Builder:
                     if cp in t.cmap:
                         t.cmap[cp] = n
 
+        # Source Code Pro にだけある、半角か幅 0 の字（₹ ₽ ᵃ ⌜ ▸ など）を足す。
+        # 足さないと、その字だけ別のフォントで描かれ、幅がそろわなくなる。全角になる字（絵文字など）は足さない
+        self.added = []
+        for cp in sorted(set(self.vcmap) - set(self.cmap)):
+            t = target_width(cp)
+            if t == FULL:
+                continue
+            new = f'scp.u{cp:04X}'
+            g, adv = self.make(('scp', cp, 'box' if is_box(cp) else 'mark' if t == 0 else 'text'), None)
+            font.setGlyphOrder(font.getGlyphOrder() + [new])
+            glyf[new] = g
+            g.recalcBounds(glyf)
+            hmtx[new] = (adv, g.xMin if g.numberOfContours else 0)
+            if vmtx is not None:
+                vmtx[new] = (FULL, EM_TOP - g.yMax if g.numberOfContours else 0)
+            for t_ in font['cmap'].tables:
+                if t_.isUnicode() and (cp <= 0xFFFF or t_.format in (12, 13)):
+                    t_.cmap[cp] = new
+            self.added.append(cp)
+
         # 変えた字を部品として使っている、ほかの字は、元の形でばらしておく（形が変わらないように）
         for gname in list(glyf.keys()):
             g = glyf[gname]
@@ -412,7 +435,7 @@ class Builder:
             k = p[0] + ('-' + p[-1] if p[0] in ('scp', 'widen', 'fit', 'mark') else '')
             kinds[k] = kinds.get(k, 0) + 1
         print(f'{os.path.basename(path)}  英字 wght 横 {self.wght_x}・縦 {self.wght_y}  縦の倍率 {self.ky:.3f}  '
-              f'行 {self.ascent}/{self.descent}  丸めた字 {self.rounded}（半径 {self.stem * self.round:.0f}）  外した合字 {self.dropped}  分けた字 {len(remap)}  作り直した字 {kinds}')
+              f'行 {self.ascent}/{self.descent}  丸めた字 {self.rounded}（半径 {self.stem * self.round:.0f}）  外した合字 {self.dropped}  足した字 {len(self.added)}  分けた字 {len(remap)}  作り直した字 {kinds}')
         return path
 
 
