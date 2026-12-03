@@ -1,0 +1,44 @@
+# 試作のフォントを、見本の文で並べて、1 枚の画像（out/compare.png）にする。
+#   ・out/ の RoundedMonoTrial-*.ttf を、ファイル名の順に並べる。参考に、Rounded Noto Code CJK JP と源暎エムゴも並べる。
+#   ・HTML を作り、chromium で画面を撮る（使っているフォントの字の形は、ブラウザーで見たときと同じになる）。
+# 使い方：uv run python -I tools/compare.py
+import glob
+import html
+import os
+import subprocess
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'out')
+SAMPLE = '''単体テストの名前は、確かめたい振る舞いを一文で書く。「わかりやすさ」（読みやすさ）が大事。
+fn order_can_be_canceled() -> Result<(), Error> { // 出荷待ちなら取り消せる
+    let total = items.iter().map(|i| i.price * 1.10).sum::<f64>(); // 0O 1lI
+}
+Hamburgefonstiv HAMBURG 0123456789 {}[]()<> #$%&@ +-*/=~^|'"`;:,.?!
++-------+--------+   あいうえお　アイウエオ　漢字かな交じり
+| name  | 幅     |   The quick brown fox jumps over the lazy dog.
++-------+--------+'''
+
+
+def main():
+    rows = [(os.path.basename(p)[:-4], f"url('file://{p}')") for p in sorted(glob.glob(os.path.join(OUT, 'RoundedMonoTrial-*.ttf')))]
+    faces, blocks = [], []
+    for i, (label, src) in enumerate(rows):
+        faces.append(f"@font-face{{font-family:F{i};src:{src}}}")
+        blocks.append((label, f'F{i}'))
+    blocks += [('参考：Rounded Noto Code CJK JP', "'Rounded Noto Code CJK JP'"), ('参考：源暎エムゴ v2（等幅ではない）', "'GenEi M Gothic v2'")]
+    body = ''.join(f'<h3>{html.escape(l)}</h3><pre style="font-family:{f}">{html.escape(SAMPLE)}</pre>' for l, f in blocks)
+    page = f'''<!doctype html><meta charset=utf-8><style>{''.join(faces)}
+body{{margin:16px;background:#fff;color:#111}}h3{{font:13px sans-serif;color:#c00;margin:14px 0 4px}}
+pre{{font-size:20px;line-height:1.4;margin:0;font-synthesis:none}}</style>{body}'''
+    src = os.path.join(OUT, 'compare.html')
+    png = os.path.join(OUT, 'compare.png')
+    open(src, 'w', encoding='utf-8').write(page)
+    subprocess.run(['chromium', '--headless', '--disable-gpu', f'--user-data-dir={OUT}/.chromium', '--hide-scrollbars',
+                    '--allow-file-access-from-files', '--virtual-time-budget=6000', '--window-size=1100,2000',
+                    f'--screenshot={png}', 'file://' + src], check=True, capture_output=True)
+    subprocess.run(['magick', png, '-trim', '+repage', '-bordercolor', 'white', '-border', '10', png], check=True)
+    print('作った:', png)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,9 @@
+[project]
+name = "rounded-mono"
+version = "0.0.1"
+description = "源暎エムゴ v2 と Source Code Pro を組み合わせた、角の丸い等幅の日本語フォント（作りかけ）"
+requires-python = ">=3.11"
+dependencies = ["fonttools>=4.50", "pillow>=10", "numpy>=1.26"]
+
+[tool.uv]
+package = false
