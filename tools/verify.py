@@ -4,7 +4,7 @@
 #   3. 罫線が、枠の左右と、行の上下の端まで届いているか（となりの字や、上下の行とつながるか）。
 #   4. 名前に、元のフォントの予約された名前が残っていないか。等幅の印が付いているか。
 #   5. 半角の字が、半角の枠からはみ出していないか（はみ出しは知らせるだけ。失敗にはしない）。
-# 使い方：uv run python -I tools/verify.py out/RoundedMonoTrial-tall-Regular.ttf …
+# 等幅版（Tsubura Mono）を確かめる。使い方：uv run python -I tools/verify.py out/TsuburaMono-*.ttf
 import os
 import sys
 
@@ -12,7 +12,7 @@ import uharfbuzz as hb
 from fontTools.ttLib import TTFont
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from build import FULL, HALF, target_width  # noqa: E402
+from build import HALF, target_width  # noqa: E402
 
 SEQUENCES = [
     'office ffi fl ff',                     # fi などの合字が外れているか

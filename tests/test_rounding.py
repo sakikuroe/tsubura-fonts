@@ -125,7 +125,7 @@ def test_tt_glyph_is_clockwise_and_keeps_shape():
     # When: TrueType の字にする
     g = R.to_tt_glyph(contours, filled_left)
     # Then: 輪郭は 1 つで、時計回り（向き付きの面積が負）、外の大きさは元の正方形のまま
-    coords, ends, flags = g.coordinates, g.endPtsOfContours, g.flags
+    coords, ends = g.coordinates, g.endPtsOfContours
     pts = list(coords)
     signed = sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(pts, pts[1:] + pts[:1])) / 2
     assert len(ends) == 1 and signed < 0

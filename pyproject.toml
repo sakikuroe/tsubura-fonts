@@ -1,7 +1,7 @@
 [project]
-name = "rounded-mono"
+name = "tsubura-fonts"
 version = "0.0.1"
-description = "源暎エムゴ v2 と Source Code Pro を組み合わせた、角の丸い等幅の日本語フォント（作りかけ）"
+description = "源暎エムゴ v2・BIZ UDゴシック・Source Code Pro を組み合わせた、角の丸い日本語フォント（Tsubura Mono・Tsubura Sans）を作る"
 requires-python = ">=3.11"
 dependencies = [
     "fonttools>=4.50",
