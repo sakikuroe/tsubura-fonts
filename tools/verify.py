@@ -67,7 +67,7 @@ def check(path):
 
     # 4. 名前と、等幅の印
     for rec in font['name'].names:
-        if rec.nameID not in (0, 13, 14) and any(w in rec.toUnicode() for w in ('GenEi', '源暎', 'Source')):
+        if rec.nameID not in (0, 13, 14) and any(w in rec.toUnicode() for w in ('GenEi', '源暎', 'Source', 'BIZ', 'Morisawa')):
             errors.append(f'予約された名前が残っている：name {rec.nameID} {rec.toUnicode()}')
     if not font['post'].isFixedPitch:
         errors.append('等幅の印（post.isFixedPitch）がない')
