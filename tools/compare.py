@@ -19,6 +19,15 @@ Hamburgefonstiv HAMBURG 0123456789 {}[]()<> #$%&@ +-*/=~^|'"`;:,.?!
 +-------+--------+'''
 
 
+# 行の高さを指定しない（normal）で組む見本。罫線が上下の行とつながるか、記号や他の文字の形を見る
+SPECIMEN = '''┌──────┬──────┐  ╭────╮  ▀▀▄▄██░░▒▒▓▓
+│ 名前 │ 値   │  │ ok │  ←↑→↓↔ ⇒⇔ ×÷±
+├──────┼──────┤  ╰────╯  ①②③ ⑴⑵ ⅠⅡⅢ ※○●◎□■△▽☆★
+│ Ab   │ 0Oo  │  ┏━━┓   …‥ —― ‘’“” °℃ §¶ †‡ ♪
+└──────┴──────┘  ┗━━┛   αβγΩ АБВЖя ÀÉÎÕÜçñß ŁŒƏǅ ɐɔəʃ
+é＝e\u0301 か゚き゚ カ゚ ｱｲｳｴｵ ﾊﾟﾋﾞ “quote” 『二重』〝ちょんちょん〟'''.replace('\\u0301', '\u0301')
+
+
 def main():
     rows = [(os.path.basename(p)[:-4], f"url('file://{p}')") for p in sorted(glob.glob(os.path.join(OUT, 'RoundedMonoTrial-*.ttf')))]
     faces, blocks = [], []
@@ -27,6 +36,8 @@ def main():
         blocks.append((label, f'F{i}'))
     blocks += [('参考：Rounded Noto Code CJK JP', "'Rounded Noto Code CJK JP'"), ('参考：源暎エムゴ v2（等幅ではない）', "'GenEi M Gothic v2'")]
     body = ''.join(f'<h3>{html.escape(l)}</h3><pre style="font-family:{f}">{html.escape(SAMPLE)}</pre>' for l, f in blocks)
+    body += ''.join(f'<h3>{html.escape(l)}（行の高さ normal）</h3><pre style="font-family:{f};line-height:normal">{html.escape(SPECIMEN)}</pre>'
+                    for l, f in blocks[:-1])
     page = f'''<!doctype html><meta charset=utf-8><style>{''.join(faces)}
 body{{margin:16px;background:#fff;color:#111}}h3{{font:13px sans-serif;color:#c00;margin:14px 0 4px}}
 pre{{font-size:20px;line-height:1.4;margin:0;font-synthesis:none}}</style>{body}'''

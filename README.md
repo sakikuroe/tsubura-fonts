@@ -7,6 +7,7 @@
 
 ```sh
 uv run python -I build.py --weight Regular --latin tall   # out/RoundedMonoTrial-tall-Regular.ttf
+uv run python -I tools/verify.py out/*.ttf                # 決まりのとおりかを確かめる
 uv run python -I tools/compare.py                         # out/compare.png（見比べる画像）
 ```
 

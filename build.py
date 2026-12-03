@@ -1,32 +1,43 @@
-# 源暎エムゴ v2 を元に、英字を Source Code Pro に替えた、等幅のフォントを作る（試作。角はまだ丸めない）。
+# 源暎エムゴ v2 を元に、英字を Source Code Pro に替えた、等幅のフォントを作る（角はまだ丸めない）。
 #
-# やること
-#   1. 源暎エムゴ v2 を読む（漢字とかなは、そのまま使う）。
-#   2. 英数字と記号（ASCII の 95 字）を、Source Code Pro の形に差し替え、幅を半角（0.5 em）にする。
-#      ・Source Code Pro の英字は 0.6 em の幅で描かれているので、横は 0.5/0.6 倍に縮める。
-#      ・縦の大きさは、試すやり方（--latin）で変える。
-#          tall   ：大文字の高さを源暎エムゴの英字にそろえる。線の太さは、縦の線と横の線を別々に合わせる。
-#          tall1  ：大文字の高さは tall と同じ。線の太さは 1 つの太さで合わせる（縦の線だけが合う）。
-#          small  ：縦も横と同じ倍率で縮める（形はそのまま、字が小さくなる）。
-#      ・線の太さ：Source Code Pro の「太さを変えられる版」を使い、
-#        横の座標（縦の線の太さを決める）と、縦の座標（横の線の太さを決める）を、別の太さから取る。
-#        縮めたり伸ばしたりしたあとの線の太さが、源暎エムゴの英字の線の太さと同じになるように、太さを選ぶ。
-#   3. 狭くしてある約物（、。「」（）など）を、全角（1 em）の枠の中に置き直す。
-#   4. 等幅を崩す仕組みを外す：字の間を詰める指示（kern）、fi などの合字と ！！ などの組文字。
-#      か゚ などの半濁点の合字は、幅が崩れないので残す。
-#   5. 小さい大きさでくっきり出すための指示（ヒンティング）を外す（輪郭を変えると合わなくなるため）。
-#   6. 名前を付け直す（元のフォントの予約された名前「源暎」「GenEi」「Source」は使わない）。著作権の表示は引き継ぐ。
+# 字の幅の決まり（docs/decisions.md）
+#   ・Unicode の「東アジアの幅」が W・F の字は全角（1 em）、ほかは半角（0.5 em）。罫線やギリシャ文字なども半角。
+#   ・結合文字（アクセントなど、前の字に重ねる字）と、見えない制御の字は、幅 0。
+#   ・例外：ソフトハイフン（U+00AD）は半角、EM QUAD・EM SPACE（U+2001・U+2003）は全角、
+#     ハングルの声調記号（U+302E・U+302F）は幅 0。
+#
+# 字の形をどこから取るか
+#   ・半角の字で、Source Code Pro にある字（英数字、アクセント付きのラテン文字、ギリシャ文字、キリル文字、矢印、罫線など）
+#     → Source Code Pro の形。ただし半角カタカナは源暎エムゴのまま。
+#   ・それ以外 → 源暎エムゴの形を、目標の幅の枠に置き直す（入りきらないときは縮める）。
+#
+# Source Code Pro の英字の大きさと太さ（--latin）
+#   ・横は 0.5/0.6 倍に縮める（Source Code Pro は 0.6 em の幅で描かれているため）。
+#   tall ：大文字の高さを源暎エムゴの英字にそろえる。線の太さは、縦の線と横の線を別々に合わせる。
+#          Source Code Pro の「太さを変えられる版」から、横の座標（縦の線の太さを決める）と、
+#          縦の座標（横の線の太さを決める）を、別の太さで取る。
+#   tall1：大文字の高さは tall と同じ。線の太さは 1 つの太さで合わせる（縦の線だけが合う）。
+#   small：縦も横と同じ倍率で縮める（形はそのまま、字が小さくなる）。
+#
+# そのほか
+#   ・行の高さ：漢字の枠（上 0.88 em・下 0.12 em）を、上下に同じだけ広げて、英字の下（p や g）が欠けないようにする。
+#     罫線は、その行の高さいっぱいに描いて、上下の行とつながるようにする。
+#   ・等幅を崩す仕組みを外す：字の間を詰める指示（kern）、fi などの合字と ！！ などの組文字、結合文字の位置の指示（mark・mkmk）。
+#     か゚ などの半濁点の合字は、幅が崩れないので残す。
+#   ・小さい大きさでくっきり出すための指示（ヒンティング）を外す（輪郭を変えると合わなくなるため）。
+#   ・名前を付け直す（元のフォントの予約された名前「源暎」「GenEi」「Source」は使わない）。著作権の表示は引き継ぐ。
 #
 # 使い方：uv run python -I build.py --weight Regular --latin tall
 import argparse
 import os
 import sys
+import unicodedata
 
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.cu2quPen import Cu2QuPen
-from fontTools.pens.recordingPen import RecordingPen
+from fontTools.pens.recordingPen import DecomposingRecordingPen, RecordingPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
-from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
@@ -36,18 +47,36 @@ GENEI = os.path.expanduser('~/.local/share/fonts/genei-m-gothic/GenEiMGothic2-{}
 SCP_VF = '/usr/share/fonts/adobe-source-code-pro/SourceCodeVF-Upright.otf'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
 HALF, FULL = 512, 1024
-FAMILY = 'Rounded Mono Trial'   # 仮の名前
+EM_TOP, EM_BOTTOM = 901, -123      # 漢字の枠の上と下（源暎エムゴの行の高さ）
+FAMILY = 'Rounded Mono Trial'      # 仮の名前
 
-# 全角の枠の右に寄せる約物（始めの括弧）。ほかの狭い約物は左に寄せる（終わりの括弧と、、。）。
-OPENING = '〈《「『【〔〖〘〚〝（｟'
-CENTER = '゠'
-NARROW = '、。〈〉《》「」『』【】〔〕〖〗〘〙〚〛〝〞〟゠（）｟｠'
+# 全角に広げる字の置き方。始めの括弧は右に寄せ、終わりの括弧・句読点・単独の濁点は左に寄せる。ほかは真ん中。
+OPENING = set('〈《「『【〔〖〘〚〝（｟〈')
+LEFT = set('、。〉》」』】〕〗〙〛〞〟）｠〉゛゜')
+MARGIN = 32                        # 半角の枠に入れ直すときの、左右の空き
 
 
-def top_of(glyphset, name):
-    pen = BoundsPen(glyphset)
-    glyphset[name].draw(pen)
-    return pen.bounds[3]
+def target_width(cp):
+    """この字の幅（0・半角・全角）。"""
+    if cp == 0x00AD:
+        return HALF
+    if cp in (0x2001, 0x2003):
+        return FULL
+    if cp in (0x302E, 0x302F):
+        return 0
+    if unicodedata.category(chr(cp)) in ('Mn', 'Me', 'Cf'):
+        return 0
+    return FULL if unicodedata.east_asian_width(chr(cp)) in 'WF' else HALF
+
+
+def is_box(cp):
+    return 0x2500 <= cp <= 0x259F       # 罫線とブロック
+
+
+def bounds(rec):
+    p = BoundsPen(None)
+    rec.replay(p)
+    return p.bounds
 
 
 def mix(rec_x, rec_y):
@@ -60,6 +89,15 @@ def mix(rec_x, rec_y):
     return out
 
 
+def tt_glyph(rec, matrix, cubic):
+    # 輪郭を、行列で動かして、TrueType の字にする。
+    # cubic のとき（Source Code Pro）は、3 次の曲線・反時計回りを、2 次の曲線・時計回りにする
+    pen = TTGlyphPen(None)
+    inner = Cu2QuPen(pen, max_err=0.5, reverse_direction=True) if cubic else pen
+    rec.replay(TransformPen(inner, matrix))
+    return pen.glyph()
+
+
 def drop_features(table, tags):
     # 指定した機能（kern など）を、機能の一覧と、言語ごとの一覧から外す
     if table is None or table.FeatureList is None:
@@ -70,8 +108,7 @@ def drop_features(table, tags):
     table.FeatureList.FeatureRecord = [recs[i] for i in keep]
     table.FeatureList.FeatureCount = len(keep)
     for sr in table.ScriptList.ScriptRecord:
-        langs = [sr.Script.DefaultLangSys] + [l.LangSys for l in sr.Script.LangSysRecord]
-        for ls in langs:
+        for ls in [sr.Script.DefaultLangSys] + [l.LangSys for l in sr.Script.LangSysRecord]:
             if ls is None:
                 continue
             ls.FeatureIndex = [new_index[i] for i in ls.FeatureIndex if i in new_index]
@@ -106,110 +143,228 @@ def set_names(font, weight, latin):
     legacy_family = family if ribbi else f'{family} {weight}'
     legacy_style = weight if ribbi else 'Regular'
     ps = f'{family}-{weight}'.replace(' ', '')
-    scp_copyright = TTFont(SCP_VF)['name'].getDebugName(0)
-    copyright_ = name.getDebugName(0) + ' | ' + scp_copyright
+    copyright_ = name.getDebugName(0) + ' | ' + TTFont(SCP_VF)['name'].getDebugName(0)
     for rec in list(name.names):
         if rec.nameID in (0, 1, 2, 3, 4, 6, 16, 17, 18, 21, 22):
             name.names.remove(rec)
-    values = {0: copyright_, 1: legacy_family, 2: legacy_style, 3: f'0.001;{ps}', 4: f'{family} {weight}', 6: ps,
+    values = {0: copyright_, 1: legacy_family, 2: legacy_style, 3: f'0.002;{ps}', 4: f'{family} {weight}', 6: ps,
               16: family, 17: weight}
     for nid, v in values.items():
         name.setName(v, nid, 3, 1, 0x409)
         name.setName(v, nid, 1, 0, 0)
-    # 予約された名前が、著作権とライセンスの表示のほかに残っていないかを確かめる
-    for rec in name.names:
+    for rec in name.names:     # 予約された名前が、著作権とライセンスの表示のほかに残っていないかを確かめる
         if rec.nameID in (0, 13, 14):
             continue
         s = rec.toUnicode()
         assert not any(w in s for w in ('GenEi', '源暎', 'Source')), (rec.nameID, s)
 
 
-def build(weight, latin):
-    font = TTFont(GENEI.format(weight))
-    glyf, hmtx, cmap = font['glyf'], font['hmtx'], font.getBestCmap()
-    gs = font.getGlyphSet()
-    genei_path = GENEI.format(weight)
+class Builder:
+    def __init__(self, weight, latin):
+        self.weight, self.latin = weight, latin
+        path = GENEI.format(weight)
+        self.font = TTFont(path)
+        self.orig = TTFont(path).getGlyphSet()       # 元の形（書き換えない）
+        self.cmap = self.font.getBestCmap()
 
-    # ── 英字の大きさと太さを決める ──
-    vf = TTFont(SCP_VF)
-    vcmap = vf.getBestCmap()
-    kx = HALF / 600                                   # Source Code Pro の 1 字の幅（600）を、半角（512）にする
-    scp_cap = top_of(vf.getGlyphSet(location={'wght': 400}), vcmap[ord('H')])
-    genei_cap = top_of(gs, cmap[ord('H')])
-    ky = kx if latin == 'small' else genei_cap / scp_cap
-    v_target, h_target = stems.measure(genei_path)     # 源暎エムゴの英字の、縦の線と横の線の太さ
-    # 線の太さは em に対する割合。Source Code Pro の 1 em は 1000、源暎エムゴは 1024 なので、その違いも入れる
-    em = 1024 / 1000
-    wght_x = stems.solve(SCP_VF, v_target * em / kx, 0)
-    wght_y = wght_x if latin == 'tall1' else stems.solve(SCP_VF, h_target * em / ky, 1)
-    gs_x = vf.getGlyphSet(location={'wght': wght_x})
-    gs_y = vf.getGlyphSet(location={'wght': wght_y})
+        # ── Source Code Pro の大きさと太さを決める ──
+        vf = TTFont(SCP_VF)
+        self.vcmap = vf.getBestCmap()
+        self.kx = HALF / 600
+        cap = bounds(self.scp_rec_at(vf.getGlyphSet(location={'wght': 400}), ord('H')))[3]
+        genei_cap = bounds(self.genei_rec(self.cmap[ord('H')]))[3]
+        self.ky = self.kx if latin == 'small' else genei_cap / cap
+        v_target, h_target = stems.measure(path)        # 源暎エムゴの英字の、縦の線と横の線の太さ
+        em = 1024 / 1000                                # 線の太さは em に対する割合。1 em の大きさの違い（1000 と 1024）を入れる
+        self.wght_x = stems.solve(SCP_VF, v_target * em / self.kx, 0)
+        self.wght_y = self.wght_x if latin == 'tall1' else stems.solve(SCP_VF, h_target * em / self.ky, 1)
+        self.gs_x = vf.getGlyphSet(location={'wght': self.wght_x})
+        self.gs_y = vf.getGlyphSet(location={'wght': self.wght_y})
 
-    # ── 英字を差し替える ──
-    for cp in range(0x20, 0x7F):
-        rec_x, rec_y = RecordingPen(), RecordingPen()
-        gs_x[vcmap[cp]].draw(rec_x)
-        gs_y[vcmap[cp]].draw(rec_y)
-        tt = TTGlyphPen(None)
-        # PostScript の輪郭（3 次の曲線、反時計回り）を、TrueType の輪郭（2 次の曲線、時計回り）にする
-        mix(rec_x, rec_y).replay(TransformPen(Cu2QuPen(tt, max_err=0.5, reverse_direction=True), (kx, 0, 0, ky, 0, 0)))
-        g = tt.glyph()
-        gname = cmap[cp]
-        glyf[gname] = g
-        g.recalcBounds(glyf)
-        hmtx[gname] = (HALF, getattr(g, 'xMin', 0) if g.numberOfContours else 0)
+        # ── 行の高さ：英字が欠けないように、漢字の枠を上下に同じだけ広げる（少なくとも 1.2 em にする） ──
+        #    | は、行の外へ長くのびる形なので、高さを決める字から外す（少しはみ出しても読むのに困らない）
+        ys = [b for cp in range(0x21, 0x7F) if cp != ord('|') for b in (bounds(self.scp_rec(cp))[1::2])]
+        ext = max(99, max(ys) * self.ky - EM_TOP, EM_BOTTOM - min(ys) * self.ky)
+        self.ascent, self.descent = round(EM_TOP + ext), round(EM_BOTTOM - ext)
 
-    # ── 狭い約物を、全角の枠に置き直す ──
-    for ch in NARROW:
-        gname = cmap[ord(ch)]
-        adv, lsb = hmtx[gname]
-        if adv == FULL:
-            continue
-        dx = FULL - adv if ch in OPENING else (FULL - adv) // 2 if ch in CENTER else 0
-        g = glyf[gname]
-        if g.isComposite():
-            for c in g.components:
-                c.x += dx
-        elif g.numberOfContours:
-            g.coordinates.translate((dx, 0))
-        g.recalcBounds(glyf)
-        hmtx[gname] = (FULL, lsb + dx)
+    # ── 形を読む ──
+    def scp_rec_at(self, gs, cp):
+        r = RecordingPen()
+        gs[self.vcmap[cp]].draw(r)
+        return r
 
-    # ── 等幅を崩す仕組みを外す ──
-    drop_features(font['GPOS'].table, {'kern'})
-    dropped = keep_kana_ligatures(font['GSUB'].table)
-    if 'kern' in font:
-        del font['kern']
+    def scp_rec(self, cp):
+        return mix(self.scp_rec_at(self.gs_x, cp), self.scp_rec_at(self.gs_y, cp))
 
-    # ── ヒンティングを外す ──
-    for gname in glyf.keys():
-        glyf[gname].removeHinting()
-    for tag in ('fpgm', 'prep', 'cvt ', 'hdmx', 'LTSH', 'VDMX'):
-        if tag in font:
-            del font[tag]
-    font['gasp'].gaspRange = {0xFFFF: 0x000A}         # どの大きさでも、なめらかに描く
+    def genei_rec(self, gname):
+        r = DecomposingRecordingPen(self.orig)      # 部品を組み合わせた字は、ばらして読む
+        self.orig[gname].draw(r)
+        return r
 
-    # ── 名前と、等幅の印 ──
-    set_names(font, weight, latin)
-    font['post'].isFixedPitch = 1
-    font['OS/2'].panose.bProportion = 9                # 9＝等幅
-    font['OS/2'].xAvgCharWidth = HALF
-    font['head'].fontRevision = 0.001
+    # ── 字ごとの作り方 ──
+    def plan(self, cp):
+        """(作り方, …) を返す。同じ作り方になる字は、1 つの字の形を分け合える。"""
+        gname = self.cmap[cp]
+        adv = self.font['hmtx'][gname][0]
+        t = target_width(cp)
+        in_scp = cp in self.vcmap and not (0xFF61 <= cp <= 0xFF9F)
+        if 0x20 <= cp < 0x7F or (t == HALF and in_scp):
+            return ('scp', cp, 'box' if is_box(cp) else 'text')
+        if t == 0 and in_scp:
+            return ('scp', cp, 'mark')
+        if t == adv:
+            return ('keep',)
+        if t == 0:
+            return ('mark', 'kana' if cp in (0x3099, 0x309A) else 'other')
+        if t == FULL:
+            return ('widen', 'right' if chr(cp) in OPENING else 'left' if chr(cp) in LEFT else 'center')
+        if is_box(cp):
+            return ('gbox',)
+        return ('fit', 'letter' if unicodedata.category(chr(cp))[0] == 'L' else 'symbol')
 
-    os.makedirs(OUT, exist_ok=True)
-    path = os.path.join(OUT, f'{FAMILY.replace(" ", "")}-{latin}-{weight}.ttf')
-    font.save(path)
+    def make(self, plan, gname):
+        """(字の形, 幅) を作る。"""
+        kind = plan[0]
+        if kind == 'scp':
+            cp, mode = plan[1], plan[2]
+            rec = self.scp_rec(cp)
+            if mode == 'box':      # 罫線：Source Code Pro の行の上下（-400〜1000）を、この行の上下にのばす
+                sy = (self.ascent - self.descent) / 1400
+                return tt_glyph(rec, (self.kx, 0, 0, sy, 0, self.descent + 400 * sy), True), HALF
+            dx = 0
+            if mode == 'mark':     # 結合文字：前の字（半角）の上に重ねる
+                b = bounds(rec)
+                dx = -HALF if b and (b[0] + b[2]) / 2 * self.kx > 0 else 0
+            return tt_glyph(rec, (self.kx, 0, 0, self.ky, dx, 0), True), (0 if mode == 'mark' else HALF)
+        rec = self.genei_rec(gname)
+        b = bounds(rec)
+        adv = self.font['hmtx'][gname][0]
+        if kind == 'widen':
+            if b is None:
+                return tt_glyph(rec, (1, 0, 0, 1, 0, 0), False), FULL
+            dx = {'right': FULL - adv, 'left': 0, 'center': (FULL - b[0] - b[2]) / 2}[plan[1]]
+            return tt_glyph(rec, (1, 0, 0, 1, dx, 0), False), FULL
+        if kind == 'gbox':         # 源暎エムゴにしかない罫線：横を半分にし、上下を行の高さにのばす
+            sy = (self.ascent - self.descent) / (EM_TOP - EM_BOTTOM)
+            return tt_glyph(rec, (0.5, 0, 0, sy, 0, self.descent - EM_BOTTOM * sy), False), HALF
+        if kind == 'mark':
+            if b is None:
+                return tt_glyph(rec, (1, 0, 0, 1, 0, 0), False), 0
+            if plan[1] == 'kana':  # 半濁点・濁点：か゚ の合字と同じく、前のかなの右上に置く
+                lig = bounds(self.genei_rec('uni304B_uni309A'))[2] - FULL
+                return tt_glyph(rec, (1, 0, 0, 1, lig - b[2], 0), False), 0
+            s = min(1, (HALF - 2 * MARGIN) / (b[2] - b[0]))     # ほかの結合文字：前の字（半角）の真ん中の上に置く
+            cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+            return tt_glyph(rec, (s, 0, 0, s, -HALF / 2 - cx * s, cy - cy * s), False), 0
+        if kind == 'fit':          # 源暎エムゴの字を、半角の枠に入れ直す
+            if b is None:
+                return tt_glyph(rec, (1, 0, 0, 1, 0, 0), False), HALF
+            w = b[2] - b[0]
+            room = HALF - 2 * MARGIN
+            cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+            if w <= room:          # 入るなら、形はそのまま、真ん中に置く
+                return tt_glyph(rec, (1, 0, 0, 1, HALF / 2 - cx, 0), False), HALF
+            s = room / w
+            if plan[1] == 'letter':   # 文字は、横だけ縮める（高さを、ほかの文字とそろえるため）
+                return tt_glyph(rec, (s, 0, 0, 1, HALF / 2 - cx * s, 0), False), HALF
+            # 記号は、縦横を同じだけ縮める（○ などの形が崩れないように）
+            return tt_glyph(rec, (s, 0, 0, s, HALF / 2 - cx * s, cy - cy * s), False), HALF
+        raise ValueError(plan)
 
-    # ── 確かめる ──
-    font = TTFont(path)
-    hm, cm = font['hmtx'], font.getBestCmap()
-    widths = {}
-    for cp, gname in cm.items():
-        widths.setdefault(hm[gname][0], []).append(cp)
-    odd = {w: len(v) for w, v in widths.items() if w not in (HALF, FULL)}
-    print(f'{os.path.basename(path)}  英字の太さ wght 横の座標 {wght_x}・縦の座標 {wght_y}  縦の倍率 {ky:.3f}  '
-          f'外した合字 {dropped}  半角でも全角でもない字 {sum(odd.values())}')
-    return path
+    def build(self):
+        font = self.font
+        glyf, hmtx = font['glyf'], font['hmtx']
+        vmtx = font['vmtx'] if 'vmtx' in font else None
+
+        # 字ごとに作り方を決める。1 つの形を、作り方の違う字で分け合っていたら、形を分ける
+        by_glyph = {}
+        for cp, gname in sorted(self.cmap.items()):
+            by_glyph.setdefault(gname, []).append(cp)
+        work = {}            # 新しい字の名前 → (作り方, 元の字の名前)
+        remap = {}           # 字のコード → 新しい字の名前（分けたときだけ）
+        for gname, cps in by_glyph.items():
+            seen = {}
+            for cp in cps:
+                p = self.plan(cp)
+                if p in seen:
+                    continue
+                new = gname if not seen else f'{gname}.u{cp:04X}'
+                seen[p] = new
+                if new != gname:
+                    remap[cp] = new
+                if p != ('keep',):
+                    work[new] = (p, gname)
+            for cp in cps:
+                p = self.plan(cp)
+                if seen[p] != gname:
+                    remap[cp] = seen[p]
+
+        changed = set()
+        order = font.getGlyphOrder()
+        added = [n for n in work if n not in glyf]
+        if added:
+            font.setGlyphOrder(order + added)
+        for new, (p, src) in work.items():
+            g, adv = self.make(p, src)
+            glyf[new] = g
+            g.recalcBounds(glyf)
+            hmtx[new] = (adv, g.xMin if g.numberOfContours else 0)
+            if vmtx is not None:
+                vmtx[new] = vmtx[src]
+            changed.add(new)
+        for t in font['cmap'].tables:
+            if t.isUnicode():
+                for cp, n in remap.items():
+                    if cp in t.cmap:
+                        t.cmap[cp] = n
+
+        # 変えた字を部品として使っている、ほかの字は、元の形でばらしておく（形が変わらないように）
+        for gname in list(glyf.keys()):
+            g = glyf[gname]
+            if gname not in changed and g.isComposite() and any(c.glyphName in changed for c in g.components):
+                glyf[gname] = tt_glyph(self.genei_rec(gname), (1, 0, 0, 1, 0, 0), False)
+                glyf[gname].recalcBounds(glyf)
+
+        # ── 等幅を崩す仕組みを外す ──
+        drop_features(font['GPOS'].table, {'kern', 'mark', 'mkmk'})
+        self.dropped = keep_kana_ligatures(font['GSUB'].table)
+        if 'kern' in font:
+            del font['kern']
+
+        # ── ヒンティングを外す ──
+        for gname in glyf.keys():
+            glyf[gname].removeHinting()
+        for tag in ('fpgm', 'prep', 'cvt ', 'hdmx', 'LTSH', 'VDMX'):
+            if tag in font:
+                del font[tag]
+        font['gasp'].gaspRange = {0xFFFF: 0x000A}         # どの大きさでも、なめらかに描く
+
+        # ── 行の高さ ──
+        hhea, os2 = font['hhea'], font['OS/2']
+        hhea.ascent, hhea.descent, hhea.lineGap = self.ascent, self.descent, 0
+        os2.sTypoAscender, os2.sTypoDescender = EM_TOP, EM_BOTTOM          # 漢字の枠（日本語のフォントの習わし）
+        os2.sTypoLineGap = (self.ascent - self.descent) - (EM_TOP - EM_BOTTOM)
+        ymax = max(glyf[n].yMax for n in glyf.keys() if glyf[n].numberOfContours)
+        ymin = min(glyf[n].yMin for n in glyf.keys() if glyf[n].numberOfContours)
+        os2.usWinAscent, os2.usWinDescent = max(self.ascent, ymax), max(-self.descent, -ymin)   # Windows で字が切れないように
+
+        # ── 名前と、等幅の印 ──
+        set_names(font, self.weight, self.latin)
+        font['post'].isFixedPitch = 1
+        os2.panose.bProportion = 9                         # 9＝等幅
+        os2.xAvgCharWidth = HALF
+        font['head'].fontRevision = 0.002
+
+        os.makedirs(OUT, exist_ok=True)
+        path = os.path.join(OUT, f'{FAMILY.replace(" ", "")}-{self.latin}-{self.weight}.ttf')
+        font.save(path)
+        kinds = {}
+        for p, _ in work.values():
+            k = p[0] + ('-' + p[-1] if p[0] in ('scp', 'widen', 'fit', 'mark') else '')
+            kinds[k] = kinds.get(k, 0) + 1
+        print(f'{os.path.basename(path)}  英字 wght 横 {self.wght_x}・縦 {self.wght_y}  縦の倍率 {self.ky:.3f}  '
+              f'行 {self.ascent}/{self.descent}  外した合字 {self.dropped}  分けた字 {len(remap)}  作り直した字 {kinds}')
+        return path
 
 
 if __name__ == '__main__':
@@ -217,4 +372,4 @@ if __name__ == '__main__':
     ap.add_argument('--weight', default='Regular', choices=['Regular', 'Medium', 'Bold'])
     ap.add_argument('--latin', default='tall', choices=['tall', 'tall1', 'small'])
     a = ap.parse_args()
-    build(a.weight, a.latin)
+    Builder(a.weight, a.latin).build()
