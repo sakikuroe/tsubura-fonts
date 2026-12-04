@@ -54,8 +54,14 @@ def check_common(font, errors, notes):
     for rec in name.names:
         if rec.nameID not in (0, 13, 14) and any(w in rec.toUnicode() for w in RESERVED):
             errors.append(f'予約された名前が残っている：name {rec.nameID} {rec.toUnicode()}')
-    if not (name.getDebugName(0) or '').startswith(AUTHOR):
-        errors.append(f'著作権の表示が、このフォントの表示から始まっていない：{name.getDebugName(0)[:60]}')
+    c_recs = [rec for rec in name.names if rec.nameID == 0]
+    if not c_recs or any(not rec.toUnicode().startswith(AUTHOR) for rec in c_recs):
+        errors.append(f'著作権の表示が、このフォントの表示から始まっていない：{(name.getDebugName(0) or "")[:60]}')
+    c_ja = name.getName(0, 3, 1, 0x411)
+    if not c_ja or '源暎' not in c_ja.toUnicode():
+        errors.append('日本語の著作権の表示（name 0, lang 0x411）に元の予約された名前（源暎）がない')
+    if any(rec.toUnicode() != 'https://scripts.sil.org/OFL' for rec in name.names if rec.nameID == 14):
+        errors.append(f'ライセンスの URL（name 14）が https://scripts.sil.org/OFL になっていない：{name.getDebugName(14)}')
     left = sorted({rec.nameID for rec in name.names if 8 <= rec.nameID <= 12})
     if left or font['OS/2'].achVendID != 'NONE':
         errors.append(f'元の作者を指す情報が残っている：name {left} achVendID {font["OS/2"].achVendID}')

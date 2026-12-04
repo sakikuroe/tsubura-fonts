@@ -26,7 +26,7 @@
 
 ## インストール
 
-[Releases](../../releases) から zip をダウンロードし、中の `.ttf` をインストールしてください。
+[Releases](https://github.com/sakikuroe/tsubura-fonts/releases) から zip をダウンロードし、中の `.ttf` をインストールしてください。
 
 ## ビルド
 
@@ -64,8 +64,10 @@ uv run python tools/compare.py 'out/TsuburaMono-R40-*.ttf'   # 見比べる画�
 ## ライセンス
 
 - フォント：SIL Open Font License 1.1（[OFL.txt](OFL.txt)）
-- プログラム：MIT License（[LICENSE](LICENSE)）
+- プログラム：MIT License（[LICENSE-MIT](LICENSE-MIT)）
 - 元のフォント：それぞれ SIL Open Font License 1.1（`source_fonts/` の中のライセンスのファイル）
+
+> **License summary**: Fonts (`Tsubura Mono` / `Tsubura Sans` and `source_fonts/`) are licensed under the **SIL Open Font License 1.1** ([OFL.txt](OFL.txt)). Build scripts and tools in this repository are licensed under the **MIT License** ([LICENSE-MIT](LICENSE-MIT)).
 
 ## 謝辞
 

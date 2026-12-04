@@ -244,7 +244,7 @@ def keep_kana_ligatures(gsub):
     return dropped
 
 
-def set_names(font, weight, family, copyright_):
+def set_names(font, weight, family, copyright_, copyright_ja=None):
     name = font['name']
     ribbi = weight in ('Regular', 'Bold')
     legacy_family = family if ribbi else f'{family} {weight}'
@@ -255,10 +255,13 @@ def set_names(font, weight, family, copyright_):
         if rec.nameID in (0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 16, 17, 18, 21, 22):
             name.names.remove(rec)
     values = {0: copyright_, 1: legacy_family, 2: legacy_style, 3: f'{VERSION};{ps}', 4: f'{family} {weight}',
-              5: f'Version {VERSION}', 6: ps, 16: family, 17: weight}
+              5: f'Version {VERSION}', 6: ps, 14: 'https://scripts.sil.org/OFL', 16: family, 17: weight}
     for nid, v in values.items():
         name.setName(v, nid, 3, 1, 0x409)
         name.setName(v, nid, 1, 0, 0)
+    if copyright_ja:
+        name.setName(copyright_ja, 0, 3, 1, 0x411)
+        name.setName('https://scripts.sil.org/OFL', 14, 3, 1, 0x411)
     for rec in name.names:     # 予約された名前が、著作権とライセンスの表示のほかに残っていないかを確かめる
         if rec.nameID in (0, 13, 14):
             continue
@@ -664,15 +667,18 @@ class Builder:
 
         # ── 名前と、等幅の印 ──
         r_tag = f'R{round(self.round * 100):02d}'
+        genei_en = font['name'].getName(0, 3, 1, 0x409).toUnicode()
+        genei_ja = font['name'].getName(0, 3, 1, 0x411).toUnicode()
+        extra = [self.biz['name'].getDebugName(0)]
         if self.sans:
             family = f'{SANS} {r_tag}'
-            copyright_ = ' | '.join([AUTHOR, font['name'].getDebugName(0), self.biz['name'].getDebugName(0)])
         else:
             # 丸めの強さごとに別の名前にして、並べて入れられるようにする（例：Tsubura Mono R40）
             family = f'{FAMILY} {r_tag}'
-            copyright_ = ' | '.join([AUTHOR, font['name'].getDebugName(0), self.biz['name'].getDebugName(0),
-                                     TTFont(SCP_VF)['name'].getDebugName(0)])
-        set_names(font, self.weight, family, copyright_)
+            extra.append(TTFont(SCP_VF)['name'].getDebugName(0))
+        copyright_ = ' | '.join([AUTHOR, genei_en, *extra])
+        copyright_ja = ' | '.join([AUTHOR, genei_ja, *extra])
+        set_names(font, self.weight, family, copyright_, copyright_ja)
         # 太さの印。Bold は源暎エムゴ Medium から作るので、元の印（太さ 500）のままだと、アプリに Medium と伝わってしまう
         bold = self.weight == 'Bold'
         os2.usWeightClass = 700 if bold else 400
