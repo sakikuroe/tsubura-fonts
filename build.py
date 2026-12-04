@@ -1,9 +1,9 @@
-# 源暎エムゴ v2 を元に、漢字を BIZ UDゴシックに、英字を Source Code Pro に替えた、角の丸い等幅のフォント（Tsubura Mono）を作る。
-# --sans なら、英字を源暎エムゴのままにした、等幅ではない版（Tsubura Sans）を作る。
+# 源暎エムゴ v2 を元に、漢字と約物・記号を BIZ UDゴシックに、英字を Source Code Pro に替えた、角の丸い等幅のフォント（Tsubura Mono）を作る。
+# --sans なら、英字を源暎エムゴのままにした、等幅ではない版（Tsubura Sans）を作る。約物は、源暎エムゴの狭い幅のまま BIZ UDゴシックの形を置く。
 #
 # 太さの組み合わせ（--weight）
-#   Regular：かな・約物は源暎エムゴ Regular、漢字は BIZ UDゴシック Regular。
-#   Bold   ：かな・約物は源暎エムゴ Medium、漢字は BIZ UDゴシック Bold（BIZ UDゴシック Bold の線の太さは、源暎エムゴ Medium と同じくらい）。
+#   Regular：かなは源暎エムゴ Regular、漢字と約物・記号は BIZ UDゴシック Regular。
+#   Bold   ：かなは源暎エムゴ Medium、漢字と約物・記号は BIZ UDゴシック Bold（BIZ UDゴシック Bold の線の太さは、源暎エムゴ Medium と同じくらい）。
 #   英字の太さは、どちらも、使う源暎エムゴの英字の太さに合わせる。
 #
 # かなと漢字の大きさ（SCALE）
@@ -12,7 +12,7 @@
 #   大きくして全角の枠の左右からはみ出すかな（右端に濁点がある が・ぜ など）は、大きさを変えずに、枠に収まるまで横にずらす。
 #   BIZ UDゴシックにない漢字（JIS 第1〜第4水準の外の約 3,300 字）は、源暎エムゴの漢字をそのまま使う（大きさは、縮めた BIZ UDゴシックの漢字とほぼ同じ）。
 #
-# 字の幅の決まり（docs/design.md）
+# 字の幅の決まり（docs/design/2026-12-04-tsubura-fonts.md）
 #   ・Unicode の「東アジアの幅」が W・F の字は全角（1 em）、ほかは半角（0.5 em）。罫線やギリシャ文字なども半角。
 #   ・結合文字（アクセントなど、前の字に重ねる字）と、見えない制御の字は、幅 0。
 #   ・例外：ソフトハイフン（U+00AD）は半角、EM QUAD・EM SPACE（U+2001・U+2003）は全角、
@@ -21,6 +21,8 @@
 # 字の形をどこから取るか
 #   ・半角の字で、Source Code Pro にある字（英数字、アクセント付きのラテン文字、ギリシャ文字、キリル文字、矢印、罫線など）
 #     → Source Code Pro の形。ただし半角カタカナは源暎エムゴのまま。
+#   ・全角の約物・記号（、。「」 ！ ＡＢＣ ㈱ など）と、半角に縮める記号（① ★ ※ など）→ BIZ UDゴシックの形（大きさはそのまま）。
+#     かなと、かなに付けて使う字（ー ゝ ゛ など）は、かなと形をそろえて源暎エムゴのまま（docs/design/2026-12-04-biz-punctuation.md）。
 #   ・それ以外 → 源暎エムゴの形を、目標の幅の枠に置き直す（入りきらないときは縮める）。
 #
 # Source Code Pro の英字の大きさと太さ
@@ -74,7 +76,7 @@ OUT = os.path.join(ROOT, 'out')
 HALF, FULL = 512, 1024
 EM_TOP, EM_BOTTOM = 901, -123      # 漢字の枠の上と下（源暎エムゴの行の高さ）
 FAMILY = 'Tsubura Mono'            # 「つぶら」：丸くてかわいい
-VERSION = '1.000'                  # フォントの版。変えたら、配る前にここを上げる
+VERSION = '1.100'                  # フォントの版。変えたら、配る前にここを上げる
 AUTHOR = 'Copyright (c) 2026 KUROE Saki'   # このフォントの著作権の表示（元のフォントの表示の前に置く）
 SANS = 'Tsubura Sans'              # 等幅ではない版（文章用）。英字は源暎エムゴのまま、字ごとの幅も元のまま
 EM_CENTER = (EM_TOP + EM_BOTTOM) / 2   # 字の枠の、縦の真ん中
@@ -89,6 +91,7 @@ RESERVED = ('GenEi', '源暎', 'Source', 'BIZ', 'Morisawa')   # 新しい名前�
 # 全角に広げる字の置き方。始めの括弧は右に寄せ、終わりの括弧・句読点・単独の濁点は左に寄せる。ほかは真ん中。
 OPENING = set('〈《「『【〔〖〘〚〝（｟〈')
 LEFT = set('、。〉》」』】〕〗〙〛〞〟）｠〉゛゜')
+KANA_MARKS = (0x309B, 0x309C, 0x30A0)   # ゛゜゠：かなに付けて使う字。かなと同じ源暎エムゴの形にする
 MARGIN = 32                        # 半角の枠に入れ直すときの、左右の空き
 STRETCH = 1.5                      # 半角に縮める記号で、縦を、横の倍率の何倍まで残すか
 
@@ -134,6 +137,29 @@ def kana_kind(cp):
     if 0x30A1 <= cp <= 0x30FA or 0x30FC <= cp <= 0x30FF or 0x31F0 <= cp <= 0x31FF:
         return 'kata'
     return None
+
+
+def is_letter(cp):
+    return unicodedata.category(chr(cp))[0] == 'L'
+
+
+def place(cp):
+    """全角の枠より狭い幅に置くときの寄せ方：始めの括弧は右、終わりの括弧・句読点は左、ほかは真ん中。"""
+    c = chr(cp)
+    return 'right' if c in OPENING else 'left' if c in LEFT else 'center'
+
+
+def vert_map(font):
+    """縦書きのときに替える字の対応（縦書き用の形がある字だけ）。"""
+    out = {}
+    gsub = font['GSUB'].table
+    for fr in gsub.FeatureList.FeatureRecord:
+        if fr.FeatureTag in ('vert', 'vrt2'):
+            for li in fr.Feature.LookupListIndex:
+                for st in gsub.LookupList.Lookup[li].SubTable:
+                    st = getattr(st, 'ExtSubTable', st)
+                    out.update(getattr(st, 'mapping', {}))
+    return out
 
 
 def around_center(k, base=1.0):
@@ -302,17 +328,40 @@ class Builder:
         self.biz_gs[self.biz_cmap[cp]].draw(r)
         return r
 
+    def biz_rec_1024(self, bname):
+        # BIZ UDゴシックの字を、1 em を 1024 にそろえて読む
+        r = RecordingPen()
+        d = DecomposingRecordingPen(self.biz_gs)
+        self.biz_gs[bname].draw(d)
+        d.replay(TransformPen(r, (self.biz_base, 0, 0, self.biz_base, 0, 0)))
+        return r
+
+    def biz_symbol(self, cp):
+        """約物・記号を BIZ UDゴシックの形にする字か。かなとかなに付けて使う字（ー ゝ ゛ など）は、かなと同じ源暎エムゴのまま。"""
+        return cp in self.biz_cmap and not is_kanji(cp) and not kana_kind(cp) and cp not in KANA_MARKS
+
+    def biz_full(self, cp):
+        """BIZ UDゴシックで、全角の幅に描かれている字か。"""
+        return self.biz['hmtx'][self.biz_cmap[cp]][0] == self.biz['head'].unitsPerEm
+
     # ── 字ごとの作り方 ──
     def plan(self, cp):
         """(作り方, …) を返す。同じ作り方になる字は、1 つの字の形を分け合える。"""
         gname = self.cmap[cp]
         adv = self.font['hmtx'][gname][0]
-        if self.sans:      # 等幅ではない版：漢字を BIZ UDゴシックに替え、かなの大きさを釣り合わせるだけ。ほかの字は元のまま
+        if self.sans:
+            # 等幅ではない版：漢字と、全角の約物・記号を BIZ UDゴシックに替え、かなの大きさを釣り合わせる。
+            # 約物は、源暎エムゴの幅（、。は 2/3、括弧は半分など）のまま置く。字と字の間を変えないため。
+            # 英字・ギリシャ文字・キリル文字と、英文で使う記号（‘’“” など。源暎エムゴでは全角より狭い）は元のまま。
+            # BIZ UDゴシックで半角の形しかない字（— ‼ ↔ ▶ ♠ など）も元のまま（全角の枠に置くと、短く片寄って見えるため）
             if is_kanji(cp) and cp in self.biz_cmap:
                 return ('biz', cp)
             kind = kana_kind(cp)
             if kind and adv == FULL and self.scale[kind] != 1:
                 return ('kana', kind)
+            if self.biz_symbol(cp) and cp >= 0x80 and adv > 0 and self.biz_full(cp) and (
+                    unicodedata.east_asian_width(chr(cp)) in 'WF' or (adv == FULL and not is_letter(cp))):
+                return ('bizp', cp, place(cp))
             return ('keep',)
         t = target_width(cp)
         in_scp = cp in self.vcmap and not (0xFF61 <= cp <= 0xFF9F)
@@ -325,15 +374,21 @@ class Builder:
         kind = kana_kind(cp)
         if kind and t == adv == FULL and self.scale[kind] != 1:
             return ('kana', kind)
+        if t == FULL and self.biz_symbol(cp) and self.biz_full(cp):      # 全角の約物・記号（、。「」 ！ ＡＢＣ ㈱ など）は、BIZ UDゴシックの形
+            return ('bizp', cp, place(cp))
         if t == adv:
             return ('keep',)
         if t == 0:
             return ('mark', 'kana' if cp in (0x3099, 0x309A) else 'other')
         if t == FULL:
-            return ('widen', 'right' if chr(cp) in OPENING else 'left' if chr(cp) in LEFT else 'center')
+            return ('widen', place(cp))
         if is_box(cp):
             return ('gbox',)
-        return ('fit', 'letter' if unicodedata.category(chr(cp))[0] == 'L' else 'symbol')
+        if is_letter(cp):
+            return ('fit', 'letter')
+        if self.biz_symbol(cp):                    # 半角に縮める記号（① ★ ※ ∈ など）も、BIZ UDゴシックの形から縮める
+            return ('fit', 'symbol', cp)
+        return ('fit', 'symbol')
 
     def make(self, plan, gname):
         """(字の形, 幅) を作る。"""
@@ -356,9 +411,14 @@ class Builder:
             k = self.scale['kanji']
             self.shrink[gname] = k
             return tt_glyph(self.biz_rec(plan[1]), around_center(k, self.biz_base), False), FULL
-        rec = self.genei_rec(gname)
-        b = bounds(rec)
         adv = self.font['hmtx'][gname][0]
+        if kind == 'bizp':         # BIZ UDゴシックの約物・記号：大きさは変えない。
+            # 等幅版は全角の枠のまま。等幅ではない版は源暎エムゴの幅にし、始めの括弧は右、終わりの括弧・句読点は左に寄せて置く
+            w = adv if self.sans else FULL
+            dx = {'right': w - FULL, 'left': 0, 'center': (w - FULL) / 2}[plan[2]]
+            return tt_glyph(self.biz_rec_1024(self.biz_cmap[plan[1]]), (1, 0, 0, 1, dx, 0), False), w
+        rec = self.biz_rec_1024(self.biz_cmap[plan[2]]) if kind == 'fit' and len(plan) == 3 else self.genei_rec(gname)
+        b = bounds(rec)
         if kind == 'kana':         # 源暎エムゴのかな：枠の真ん中を中心に、拡大・縮小する（はみ出す字は、枠の中へずらす）
             k = self.scale[plan[1]]
             self.shrink[gname] = min(1.0, k)
@@ -446,6 +506,8 @@ class Builder:
         vmtx = font['vmtx'] if 'vmtx' in font else None
 
         # 字ごとに作り方を決める。1 つの形を、作り方の違う字で分け合っていたら、形を分ける
+        # 作り方は、字を書き換える前に 1 度だけ決める（書き換えた後の幅で決め直すと、違う答えになる字があるため）
+        plans = {cp: self.plan(cp) for cp in self.cmap}
         by_glyph = {}
         for cp, gname in sorted(self.cmap.items()):
             by_glyph.setdefault(gname, []).append(cp)
@@ -454,7 +516,7 @@ class Builder:
         for gname, cps in by_glyph.items():
             seen = {}
             for cp in cps:
-                p = self.plan(cp)
+                p = plans[cp]
                 if p in seen:
                     continue
                 new = gname if not seen else f'{gname}.u{cp:04X}'
@@ -464,7 +526,7 @@ class Builder:
                 if p != ('keep',):
                     work[new] = (p, gname)
             for cp in cps:
-                p = self.plan(cp)
+                p = plans[cp]
                 if seen[p] != gname:
                     remap[cp] = seen[p]
 
@@ -498,6 +560,27 @@ class Builder:
                     if vmtx is not None:
                         vmtx[gname] = self.vertical_metrics(vmtx, gname, g)
                     changed.add(gname)
+
+        # 縦書き用の形（、。「」 などを縦に組むときに替わる字）も、BIZ UDゴシックに替えた字は BIZ UDゴシックにそろえる。
+        # BIZ UDゴシックに縦書き用の形がない字（ａ〜ｚ・—・↔ など）は、源暎エムゴの縦書き用の形のまま（回した形などを、そのまま使う）
+        genei_vert, biz_vert = vert_map(font), vert_map(self.biz)
+        self.vert = 0
+        for cp, gname in sorted(self.cmap.items()):
+            p = plans[cp]
+            if not (p[0] == 'bizp' or (p[0] == 'fit' and len(p) == 3)):
+                continue
+            v, bv = genei_vert.get(gname), biz_vert.get(self.biz_cmap[cp])
+            if v is None or bv is None or v in changed:
+                continue
+            assert cp not in remap and v not in self.cmap.values(), (cp, v)    # 分けた字や、ほかの字のコードが指す字は、ここでは替えない
+            g = tt_glyph(self.biz_rec_1024(bv), (1, 0, 0, 1, 0, 0), False)
+            glyf[v] = g
+            g.recalcBounds(glyf)
+            hmtx[v] = (hmtx[v][0], g.xMin if g.numberOfContours else 0)
+            if vmtx is not None:
+                vmtx[v] = self.vertical_metrics(vmtx, v, g)
+            changed.add(v)
+            self.vert += 1
         for t in font['cmap'].tables:
             if t.isUnicode():
                 for cp, n in remap.items():
@@ -609,11 +692,11 @@ class Builder:
         font.save(path)
         kinds = {}
         for p, _ in work.values():
-            k = p[0] + ('-' + p[-1] if p[0] in ('scp', 'widen', 'fit', 'mark') else '')
+            k = p[0] + ('-' + str(p[-1]) if p[0] in ('scp', 'widen', 'mark') else '-' + p[1] + ('-biz' if len(p) == 3 else '') if p[0] == 'fit' else '')
             kinds[k] = kinds.get(k, 0) + 1
         latin = '英字 源暎エムゴのまま' if self.sans else f'英字 wght 横 {self.wght_x}・縦 {self.wght_y}  縦の倍率 {self.ky:.3f}'
         print(f'{os.path.basename(path)}  {latin}  '
-              f'行 {self.ascent}/{self.descent}  丸めた字 {self.rounded}（半径 {self.stem * self.round:.0f}）  外した合字 {self.dropped}  足した字 {len(self.added)}  分けた字 {len(remap)}  作り直した字 {kinds}')
+              f'行 {self.ascent}/{self.descent}  丸めた字 {self.rounded}（半径 {self.stem * self.round:.0f}）  外した合字 {self.dropped}  縦書きの形を替えた字 {self.vert}  足した字 {len(self.added)}  分けた字 {len(remap)}  作り直した字 {kinds}')
         return path
 
 

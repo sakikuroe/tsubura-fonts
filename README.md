@@ -1,11 +1,13 @@
 # Tsubura Mono / Tsubura Sans
 
-角の丸い日本語フォントです。かなは源暎エムゴ v2、漢字は BIZ UDゴシック、英字は Source Code Pro を組み合わせ、すべての字の角を丸めています。
+角の丸い日本語フォントです。かなは源暎エムゴ v2、漢字と約物・記号は BIZ UDゴシック、英字は Source Code Pro（Tsubura Mono）と源暎エムゴ v2（Tsubura Sans）を組み合わせ、すべての字の角を丸めています。
 
 ## 特徴
 
 - **Tsubura Mono**：プログラムや端末向けの等幅フォントです。英字は全角の半分の幅、かなと漢字は全角です。
+  字の幅は、端末が数える幅に合わせています。Unicode の「東アジアの幅」が W・F の字は全角、ほかの字（○ ※ → ① 罫線・ギリシャ文字なども）は半角です。
 - **Tsubura Sans**：文章向けの、等幅ではないフォントです。英字は源暎エムゴの字を、元の幅のまま使っています。
+  、。「」 などの約物は、源暎エムゴと同じ狭い幅です。
 - かなと漢字の大きさを、並べたときに釣り合うように調整しています。
 - どれも Regular と Bold があります。
 
@@ -43,6 +45,7 @@ uv run python build.py --sans --weight Regular --round 0.3  # 等幅ではない
 ```sh
 uv run pytest                            # 丸めの形のテスト
 uv run python tools/verify.py out/*.ttf  # 名前・版・太さの印・かなのはみ出しと、等幅版の字の幅を確かめる
+uv run python tools/audit_rounding.py 丸める前.ttf 丸めた後.ttf  # 丸める前と後の面積の比と、尖ったまま残る角を数える
 ```
 
 ### 画像
@@ -54,7 +57,9 @@ uv run python tools/sample.py                                # README の見本�
 uv run python tools/compare.py 'out/TsuburaMono-R40-*.ttf'   # 見比べる画像（out/compare.png）を作る
 ```
 
-作り方の詳細と、そう決めた理由は [docs/design.md](docs/design.md) にあります。
+### 設計の記録
+
+どう作るか、なぜそう決めたかの記録は [docs/design/](docs/design/) にあります。変更ごとの記録なので、今の仕様はこの README とプログラムで確かめてください。
 
 ## ライセンス
 
