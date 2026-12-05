@@ -1,6 +1,6 @@
 [project]
 name = "tsubura-fonts"
-version = "1.1.0"
+version = "1.2.0"
 description = "源暎エムゴ v2・BIZ UDゴシック・Source Code Pro を組み合わせた、角の丸い日本語フォント（Tsubura Mono・Tsubura Sans）を作る"
 requires-python = ">=3.11"
 dependencies = [
