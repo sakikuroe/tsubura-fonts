@@ -8,7 +8,8 @@
 #
 # かなと漢字の大きさ（SCALE）
 #   BIZ UDゴシックの漢字は源暎エムゴのかなより大きめなので、漢字を少し縮め、かなを少し大きくして釣り合わせる。
-#   字の枠の真ん中を中心に、縦横を同じ倍率で拡大・縮小する。Bold の倍率は、かなと漢字の高さの比が Regular と同じになるように決めた。
+#   字の枠の真ん中を中心に、縦横を同じ倍率で拡大・縮小する。カタカナの Bold の倍率は、かなと漢字の高さの比が Regular と同じになるように決めた。
+#   ひらがなは、Regular と Bold で同じ倍率にし、字ごとの大きさ（KANA_SCALE）と縦位置（KANA_DY）を、文章に並べて見比べて決めた。
 #   大きくして全角の枠の左右からはみ出すかな（右端に濁点がある が・ぜ など）は、大きさを変えずに、枠に収まるまで横にずらす。
 #   BIZ UDゴシックにない漢字（JIS 第1〜第4水準の外の約 3,300 字）は、源暎エムゴの漢字をそのまま使う（大きさは、縮めた BIZ UDゴシックの漢字とほぼ同じ）。
 #
@@ -76,15 +77,15 @@ OUT = os.path.join(ROOT, 'out')
 HALF, FULL = 512, 1024
 EM_TOP, EM_BOTTOM = 901, -123      # 漢字の枠の上と下（源暎エムゴの行の高さ）
 FAMILY = 'Tsubura Mono'            # 「つぶら」：丸くてかわいい
-VERSION = '1.200'                  # フォントの版。変えたら、配る前にここを上げる
+VERSION = '1.300'                  # フォントの版。変えたら、配る前にここを上げる
 AUTHOR = 'Copyright (c) 2026 KUROE Saki'   # このフォントの著作権の表示（元のフォントの表示の前に置く）
 SANS = 'Tsubura Sans'              # 等幅ではない版（文章用）。英字は源暎エムゴのまま、字ごとの幅も元のまま
 EM_CENTER = (EM_TOP + EM_BOTTOM) / 2   # 字の枠の、縦の真ん中
 
 # 太さ → (源暎エムゴの太さ, BIZ UDゴシックの太さ, 倍率)
 PAIRS = {
-    'Regular': ('Regular', 'Regular', {'kanji': 0.95, 'hira': 1.04, 'kata': 1.01}),
-    'Bold': ('Medium', 'Bold', {'kanji': 0.95, 'hira': 1.027, 'kata': 0.998}),
+    'Regular': ('Regular', 'Regular', {'kanji': 0.95, 'hira': 1.005, 'kata': 1.01}),
+    'Bold': ('Medium', 'Bold', {'kanji': 0.95, 'hira': 1.005, 'kata': 0.998}),
 }
 RESERVED = ('GenEi', '源暎', 'Source', 'BIZ', 'Morisawa')   # 新しい名前に使わない名前（予約された名前と商標）
 
@@ -98,15 +99,15 @@ STRETCH = 1.5                      # 半角に縮める記号で、縦を、横�
 # かなごとの縦位置の微調整（1024-UPM 単位。正で上、負で下）。横書きで字の高さの重心や並びを整える
 KANA_DY = {
     'ぁ': -9, 'あ': 6, 'ぃ': 27, 'い': -6, 'ぅ': 22, 'う': -8, 'ぇ': 13, 'え': 5, 'ぉ': 32, 'お': 24,
-    'か': 10, 'が': 10, 'き': 14, 'ぎ': 14, 'く': -23, 'ぐ': -13, 'け': -10, 'げ': -10, 'こ': -9, 'ご': -9,
-    'さ': 8, 'ざ': 8, 'し': -6, 'じ': 4, 'す': -6, 'ず': -1, 'せ': 9, 'ぜ': 9, 'そ': -34, 'ぞ': -39,
-    'た': 1, 'だ': 1, 'ち': 10, 'ぢ': 10, 'っ': 11, 'つ': -34, 'づ': -14, 'て': -11, 'で': -11, 'と': 7, 'ど': 7,
-    'な': 10, 'に': -3, 'ぬ': 10, 'ね': 5, 'の': -34,
-    'は': -4, 'ば': -4, 'ぱ': -4, 'ひ': -10, 'び': -10, 'ぴ': -10, 'ふ': -18, 'ぶ': -23, 'ぷ': -23,
+    'か': 10, 'が': 10, 'き': 14, 'ぎ': 14, 'く': -23, 'ぐ': -13, 'こ': -4, 'ご': -4,
+    'さ': 8, 'ざ': 8, 'し': 5, 'じ': 15, 'す': 9, 'ず': 14, 'せ': 19, 'ぜ': 19, 'そ': -29, 'ぞ': -34,
+    'た': 19, 'だ': 19, 'ち': 10, 'ぢ': 10, 'っ': 11, 'つ': -14, 'づ': -4, 'て': -1, 'で': -1, 'と': 17, 'ど': 25,
+    'な': 10, 'に': -3, 'ぬ': 10, 'ね': 5, 'の': -14,
+    'は': 6, 'ば': 16, 'ぱ': 11, 'ひ': -10, 'び': -10, 'ぴ': -10, 'ふ': -18, 'ぶ': -23, 'ぷ': -23,
     'へ': -21, 'べ': -21, 'ぺ': -21, 'ほ': -3, 'ぼ': -3, 'ぽ': -3,
-    'ま': 5, 'み': -28, 'め': -9, 'も': 10,
-    'ゃ': 13, 'や': -8, 'ゅ': -6, 'ょ': 40,
-    'ら': 2, 'り': -14, 'る': -17, 'れ': 6, 'ろ': -7,
+    'ま': 5, 'み': -28, 'め': -4, 'も': 10,
+    'ゃ': 13, 'や': -8, 'ゅ': -6, 'ょ': 40, 'よ': 10,
+    'ら': 2, 'り': -9, 'る': -5, 'れ': 6, 'ろ': -5,
     'ゎ': 37, 'わ': 21, 'ゐ': 10, 'ゑ': 6, 'を': 10, 'ん': 10,
     'ゔ': 2, 'ゕ': 23, 'ゖ': 7, 'ゝ': -22, 'ゞ': -22, 'ゟ': 17,
     'ァ': -29, 'ア': -9, 'ィ': -52, 'イ': -10, 'ゥ': -7, 'ウ': 16, 'ェ': 8, 'エ': -10, 'ォ': -37, 'オ': 7,
@@ -123,6 +124,14 @@ KANA_DY = {
     'ヴ': 11, 'ヵ': -9, 'ヶ': -30, 'ヷ': -11, 'ヸ': -8, 'ヹ': 12, 'ヺ': -13, 'ヽ': -24, 'ヾ': -24, 'ヿ': 3,
     'ㇰ': -42, 'ㇱ': -15, 'ㇲ': -31, 'ㇳ': -77, 'ㇴ': -29, 'ㇵ': -38, 'ㇶ': -20, 'ㇷ': -38,
     'ㇸ': 52, 'ㇹ': -28, 'ㇺ': 12, 'ㇻ': -24, 'ㇼ': -42, 'ㇽ': -8, 'ㇾ': -27, 'ㇿ': 2,
+}
+
+# かなごとの大きさの微調整（PAIRS のかなの倍率に掛ける。書かない字は 1）
+KANA_SCALE = {
+    'く': 0.995, 'さ': 0.995, 'ざ': 0.995, 'し': 0.995, 'じ': 0.995, 'せ': 1.01, 'ぜ': 1.01,
+    'た': 0.995, 'だ': 0.995, 'つ': 0.985, 'づ': 0.985, 'て': 0.995, 'で': 0.985, 'と': 0.99, 'に': 1.025,
+    'は': 1.01, 'ば': 1.01, 'ぱ': 1.01, 'め': 1.015, 'も': 1.015,
+    'ら': 0.98, 'り': 0.99, 'る': 0.97, 'ろ': 0.97,
 }
 
 
@@ -343,6 +352,10 @@ class Builder:
         ext = max(133, max(ys) * self.ky - EM_TOP, EM_BOTTOM - min(ys) * self.ky)
         self.ascent, self.descent = round(EM_TOP + ext), round(EM_BOTTOM - ext)
 
+    def kana_k(self, kind, cp):
+        """かなの倍率：PAIRS のかなの倍率に、字ごとの微調整（KANA_SCALE）を掛けたもの。"""
+        return self.scale[kind] * KANA_SCALE.get(chr(cp), 1.0)
+
     # ── 形を読む ──
     def scp_rec_at(self, gs, cp):
         r = RecordingPen()
@@ -392,8 +405,8 @@ class Builder:
                 return ('biz', cp)
             kind = kana_kind(cp)
             dy = KANA_DY.get(chr(cp), 0)
-            if kind and adv == FULL and (self.scale[kind] != 1 or dy):
-                return ('kana', kind, dy)
+            if kind and adv == FULL and (self.kana_k(kind, cp) != 1 or dy):
+                return ('kana', self.kana_k(kind, cp), dy)
             if self.biz_symbol(cp) and cp >= 0x80 and adv > 0 and self.biz_full(cp) and (
                     unicodedata.east_asian_width(chr(cp)) in 'WF' or (adv == FULL and not is_letter(cp))):
                 return ('bizp', cp, place(cp))
@@ -408,8 +421,8 @@ class Builder:
             return ('biz', cp)
         kind = kana_kind(cp)
         dy = KANA_DY.get(chr(cp), 0)
-        if kind and t == adv == FULL and (self.scale[kind] != 1 or dy):
-            return ('kana', kind, dy)
+        if kind and t == adv == FULL and (self.kana_k(kind, cp) != 1 or dy):
+            return ('kana', self.kana_k(kind, cp), dy)
         if t == FULL and self.biz_symbol(cp) and self.biz_full(cp):      # 全角の約物・記号（、。「」 ！ ＡＢＣ ㈱ など）は、BIZ UDゴシックの形
             return ('bizp', cp, place(cp))
         if t == adv:
@@ -456,7 +469,7 @@ class Builder:
         rec = self.biz_rec_1024(self.biz_cmap[plan[2]]) if kind == 'fit' and len(plan) == 3 else self.genei_rec(gname)
         b = bounds(rec)
         if kind == 'kana':         # 源暎エムゴのかな：枠の真ん中を中心に、拡大・縮小し、縦位置を微調整する（はみ出す字は、枠の中へずらす）
-            k, dy = self.scale[plan[1]], plan[2]
+            k, dy = plan[1], plan[2]
             self.shrink[gname] = min(1.0, k)
             return tt_glyph(rec, fit_center(k, b, dy), False), FULL
         if kind == 'widen':
@@ -473,7 +486,7 @@ class Builder:
                 return tt_glyph(rec, (1, 0, 0, 1, 0, 0), False), 0
             if plan[1] == 'kana':  # 半濁点・濁点：か゚ の合字と同じく、前のかなの右上に置く（合字も、かなと同じ倍率で大きくする）
                 lb = bounds(self.genei_rec('uni304B_uni309A'))
-                m = fit_center(self.scale['hira'], lb)
+                m = fit_center(self.kana_k('hira', 0x304B), lb)
                 lig = lb[2] * m[0] + m[4] - FULL
                 return tt_glyph(rec, (1, 0, 0, 1, lig - b[2], 0), False), 0
             s = min(1, (HALF - 2 * MARGIN) / (b[2] - b[0]))     # ほかの結合文字：前の字（半角）の真ん中の上に置く
@@ -588,10 +601,11 @@ class Builder:
                 base_cp = int(gname[3:7], 16)
                 kind = kana_kind(base_cp)
                 dy = KANA_DY.get(chr(base_cp), 0)
-                if kind and (self.scale[kind] != 1 or dy):
+                k = kind and self.kana_k(kind, base_cp)
+                if kind and (k != 1 or dy):
                     rec = self.genei_rec(gname)
-                    g = tt_glyph(rec, fit_center(self.scale[kind], bounds(rec), dy), False)
-                    self.shrink[gname] = min(1.0, self.scale[kind])
+                    g = tt_glyph(rec, fit_center(k, bounds(rec), dy), False)
+                    self.shrink[gname] = min(1.0, k)
                     glyf[gname] = g
                     g.recalcBounds(glyf)
                     hmtx[gname] = (hmtx[gname][0], g.xMin)
