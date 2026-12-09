@@ -1,8 +1,9 @@
 # 配るためのフォントを、すべて作り直して確かめ、1 つの zip にまとめる（GitHub のリリースに載せるもの）。
-#   ・作るもの：Tsubura Mono と Tsubura Sans の R30・R40・R50。それぞれ Regular と Bold（全部で 12）。
-#   ・12 すべてを tools/verify.py で確かめる（名前・版・太さの印・かなのはみ出し。等幅版は字の幅も）。まちがいがあれば、zip は作らない。
-#   ・zip には、フォントと、フォントのライセンス（OFL.txt）を入れる。
-# 使い方：uv run python tools/release.py → out/tsubura-fonts-<版>.zip（4 つずつ並べて作る。11 分ほど）
+#   ・作るもの：Tsubura Mono と Tsubura Sans の R00・R20・R30・R40・R50・R100。それぞれ Regular と Bold（全部で 24）。
+#   ・24 すべてを tools/verify.py で確かめる（名前・版・太さの印・かなのはみ出し。等幅版は字の幅も）。まちがいがあれば、zip は作らない。
+#   ・zip は、Mono/Sans と丸めの強さごとに分ける（全部で 12）。使う人が、要るものだけを落とせるように。
+#     1 つの zip には、Regular と Bold と、フォントのライセンス（OFL.txt）を入れる。
+# 使い方：uv run python tools/release.py → out/TsuburaMono-R40-<版>.zip など（4 つずつ並べて作る。25 分ほど）
 import os
 import subprocess
 import sys
@@ -14,8 +15,8 @@ sys.path.insert(0, ROOT)
 from build import OUT, VERSION  # noqa: E402
 
 # (等幅ではない版か, 丸めの強さ, ファイル名の頭)
-FAMILIES = [(False, 0.3, 'TsuburaMono-R30'), (False, 0.4, 'TsuburaMono-R40'), (False, 0.5, 'TsuburaMono-R50'),
-            (True, 0.3, 'TsuburaSans-R30'), (True, 0.4, 'TsuburaSans-R40'), (True, 0.5, 'TsuburaSans-R50')]
+ROUNDS = [(0.0, 'R00'), (0.2, 'R20'), (0.3, 'R30'), (0.4, 'R40'), (0.5, 'R50'), (1.0, 'R100')]
+FAMILIES = [(sans, r, f'{"TsuburaSans" if sans else "TsuburaMono"}-{tag}') for sans in (False, True) for r, tag in ROUNDS]
 WEIGHTS = ['Regular', 'Bold']
 
 
@@ -33,12 +34,13 @@ def main():
         list(pool.map(build, jobs))
     files = [os.path.join(OUT, f'{stem}-{w}.ttf') for _, _, stem, w in jobs]
     subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'verify.py'), *files], check=True, cwd=ROOT)
-    path = os.path.join(OUT, f'tsubura-fonts-{VERSION}.zip')
-    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
-        for f in files:
-            z.write(f, os.path.basename(f))
-        z.write(os.path.join(ROOT, 'OFL.txt'), 'OFL.txt')
-    print('作った:', path)
+    for _, _, stem in FAMILIES:
+        path = os.path.join(OUT, f'{stem}-{VERSION}.zip')
+        with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+            for w in WEIGHTS:
+                z.write(os.path.join(OUT, f'{stem}-{w}.ttf'), f'{stem}-{w}.ttf')
+            z.write(os.path.join(ROOT, 'OFL.txt'), 'OFL.txt')
+        print('作った:', path)
 
 
 if __name__ == '__main__':

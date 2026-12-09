@@ -7,7 +7,7 @@
 [uv](https://docs.astral.sh/uv/) が必要です。元のフォントは `source_fonts/` に入っています。
 
 ```sh
-uv run python tools/release.py                              # 12 のフォントをすべて作って確かめ、out/tsubura-fonts-<版>.zip にまとめる
+uv run python tools/release.py                              # 24 のフォントをすべて作って確かめ、ファミリーごとの zip（out/TsuburaMono-R40-<版>.zip など）にまとめる
 uv run python build.py --weight Regular --round 0.4         # 1 つだけ作る（out/TsuburaMono-R40-Regular.ttf）
 uv run python build.py --sans --weight Regular --round 0.3  # 等幅ではない版を 1 つだけ作る（out/TsuburaSans-R30-Regular.ttf）
 ```

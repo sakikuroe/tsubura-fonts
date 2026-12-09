@@ -1,9 +1,11 @@
-# 試作のフォントを、見本の文で並べて、1 枚の画像（out/compare.png）にする。
-#   ・out/ の TsuburaMono-*.ttf を、ファイル名の順に並べる。参考に、元の源暎エムゴ（source_fonts/）も並べる。
-#   ・HTML を作り、chromium で画面を撮る（使っているフォントの字の形は、ブラウザーで見たときと同じになる）。
-# 使い方：uv run python tools/compare.py ['out/TsuburaMono-R40-*.ttf']（並べるフォント。省くと out/TsuburaMono-*.ttf のすべて）
+# 試作のフォントを、見本の文で並べて、1 枚の画像（既定は out/compare.png）にする。
+#   ・out/ の TsuburaMono-*.ttf を、ファイル名の順（R10 と R100 などは数の順）に並べる。参考に、元の源暎エムゴ（source_fonts/）も並べる。
+#   ・HTML を作り、chromium で画面を 2 倍の解像度で撮る（使っているフォントの字の形は、ブラウザーで見たときと同じになる）。
+# 使い方：uv run python tools/compare.py ['out/TsuburaMono-R40-*.ttf' [out/compare2.png]]
+#   （並べるフォント。省くと out/TsuburaMono-*.ttf のすべて。2 つめは作る画像の名前）
 import glob
 import html
+import re
 import os
 import subprocess
 import sys
@@ -33,7 +35,11 @@ SPECIMEN = '''┌──────┬──────┐  ╭────╮ 
 def main():
     pattern = sys.argv[1] if len(sys.argv) > 1 else os.path.join(OUT, 'TsuburaMono-*.ttf')
     order = {'Regular': 0, 'Medium': 1, 'Bold': 2}
-    files = sorted((os.path.abspath(p) for p in glob.glob(pattern)), key=lambda p: (p.rsplit('-', 1)[0], order.get(p[:-4].rsplit('-', 1)[1], 9)))
+    def key(p):
+        head = p.rsplit('-', 1)[0]
+        num = re.search(r'-R(\d+)$', head)
+        return (re.sub(r'-R\d+$', '', head), int(num.group(1)) if num else -1, order.get(p[:-4].rsplit('-', 1)[1], 9))
+    files = sorted((os.path.abspath(p) for p in glob.glob(pattern)), key=key)
     rows = [(os.path.basename(p)[:-4], f"url('file://{p}')") for p in files]
     faces, blocks = [], []
     for i, (label, src) in enumerate(rows):
@@ -49,10 +55,10 @@ def main():
 body{{margin:16px;background:#fff;color:#111}}h3{{font:13px sans-serif;color:#c00;margin:14px 0 4px}}
 pre{{font-size:20px;line-height:1.4;margin:0;font-synthesis:none}}</style>{body}'''
     src = os.path.join(OUT, 'compare.html')
-    png = os.path.join(OUT, 'compare.png')
+    png = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else os.path.join(OUT, 'compare.png')
     open(src, 'w', encoding='utf-8').write(page)
     subprocess.run(['chromium', '--headless', '--disable-gpu', f'--user-data-dir={OUT}/.chromium', '--hide-scrollbars',
-                    '--allow-file-access-from-files', '--virtual-time-budget=6000', '--window-size=1100,2000',
+                    '--allow-file-access-from-files', '--force-device-scale-factor=2', '--virtual-time-budget=6000', f'--window-size=1100,{max(2000, 500 * len(blocks) + 200)}',
                     f'--screenshot={png}', 'file://' + src], check=True, capture_output=True)
     subprocess.run(['magick', png, '-trim', '+repage', '-bordercolor', 'white', '-border', '10', png], check=True)
     print('作った:', png)

@@ -17,16 +17,22 @@
 
 | フォント名 | 種類 | 丸め |
 |---|---|---|
+| Tsubura Mono R00 | 等幅 | 丸めない |
+| Tsubura Mono R20 | 等幅 | ごく弱い |
 | Tsubura Mono R30 | 等幅 | 弱い |
 | Tsubura Mono R40 | 等幅 | 中くらい |
 | Tsubura Mono R50 | 等幅 | 強い |
+| Tsubura Mono R100 | 等幅 | とても強い |
+| Tsubura Sans R00 | 等幅ではない | 丸めない |
+| Tsubura Sans R20 | 等幅ではない | ごく弱い |
 | Tsubura Sans R30 | 等幅ではない | 弱い |
 | Tsubura Sans R40 | 等幅ではない | 中くらい |
 | Tsubura Sans R50 | 等幅ではない | 強い |
+| Tsubura Sans R100 | 等幅ではない | とても強い |
 
 ## インストール
 
-[Releases](https://github.com/sakikuroe/tsubura-fonts/releases) から zip をダウンロードし、中の `.ttf` をインストールしてください。
+[Releases](https://github.com/sakikuroe/tsubura-fonts/releases) から、使いたいファミリーの zip（例：`TsuburaMono-R40-<版>.zip`）をダウンロードし、中の `.ttf` をインストールしてください。
 
 詳しい仕様、選び方、端末設定などの注意点は [ユーザーガイド](docs/guide.md) にまとめています。
 

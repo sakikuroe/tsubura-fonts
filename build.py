@@ -77,7 +77,7 @@ OUT = os.path.join(ROOT, 'out')
 HALF, FULL = 512, 1024
 EM_TOP, EM_BOTTOM = 901, -123      # 漢字の枠の上と下（源暎エムゴの行の高さ）
 FAMILY = 'Tsubura Mono'            # 「つぶら」：丸くてかわいい
-VERSION = '1.300'                  # フォントの版。変えたら、配る前にここを上げる
+VERSION = '1.400'                  # フォントの版。変えたら、配る前にここを上げる
 AUTHOR = 'Copyright (c) 2026 KUROE Saki'   # このフォントの著作権の表示（元のフォントの表示の前に置く）
 SANS = 'Tsubura Sans'              # 等幅ではない版（文章用）。英字は源暎エムゴのまま、字ごとの幅も元のまま
 EM_CENTER = (EM_TOP + EM_BOTTOM) / 2   # 字の枠の、縦の真ん中
@@ -742,7 +742,7 @@ class Builder:
         os2.achVendID = 'NONE'                             # 作った会社の印（元の作者の印を残さない。決まった印がないときの書き方）
 
         os.makedirs(OUT, exist_ok=True)
-        stem = f'{family.replace(" ", "")[:-3]}-{r_tag}'
+        stem = f'{(SANS if self.sans else FAMILY).replace(" ", "")}-{r_tag}'
         path = os.path.join(OUT, f'{stem}-{self.weight}.ttf')      # 例：TsuburaMono-R40-Regular.ttf
         font.save(path)
         kinds = {}

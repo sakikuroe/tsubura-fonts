@@ -4,29 +4,38 @@ Tsubura Mono・Tsubura Sans の特徴、選び方、仕様、利用上の注意�
 
 ## 収録されているフォントと選び方
 
-[Releases](https://github.com/sakikuroe/tsubura-fonts/releases) の zip には、用途と丸みの強さが異なる 6 ファミリー × 2 ウェイト（Regular / Bold）の計 12 ファイルと、ライセンス文書（`OFL.txt`）が入っています。
+用途（Mono / Sans）と丸みの強さ（R00〜R100）が異なる 12 ファミリーがあり、それぞれ Regular と Bold があります。[Releases](https://github.com/sakikuroe/tsubura-fonts/releases) には、ファミリーごとに 1 つの zip（例：`TsuburaMono-R40-<バージョン>.zip`）を置いています。zip には、そのファミリーの Regular・Bold と、ライセンス文書（`OFL.txt`）が入っています。
 
 | ファミリー名 | 用途 | 丸みの強さ | ファイル名 |
 |---|---|---|---|
+| Tsubura Mono R00 | プログラム・端末（等幅） | 丸めない（0%） | `TsuburaMono-R00-{Regular,Bold}.ttf` |
+| Tsubura Mono R20 | プログラム・端末（等幅） | ごく弱め（20%） | `TsuburaMono-R20-{Regular,Bold}.ttf` |
 | Tsubura Mono R30 | プログラム・端末（等幅） | 弱め（30%） | `TsuburaMono-R30-{Regular,Bold}.ttf` |
 | Tsubura Mono R40 | プログラム・端末（等幅） | 中くらい（40%） | `TsuburaMono-R40-{Regular,Bold}.ttf` |
 | Tsubura Mono R50 | プログラム・端末（等幅） | 強め（50%） | `TsuburaMono-R50-{Regular,Bold}.ttf` |
+| Tsubura Mono R100 | プログラム・端末（等幅） | とても強い（100%） | `TsuburaMono-R100-{Regular,Bold}.ttf` |
+| Tsubura Sans R00 | 文章・UI（プロポーショナル） | 丸めない（0%） | `TsuburaSans-R00-{Regular,Bold}.ttf` |
+| Tsubura Sans R20 | 文章・UI（プロポーショナル） | ごく弱め（20%） | `TsuburaSans-R20-{Regular,Bold}.ttf` |
 | Tsubura Sans R30 | 文章・UI（プロポーショナル） | 弱め（30%） | `TsuburaSans-R30-{Regular,Bold}.ttf` |
 | Tsubura Sans R40 | 文章・UI（プロポーショナル） | 中くらい（40%） | `TsuburaSans-R40-{Regular,Bold}.ttf` |
 | Tsubura Sans R50 | 文章・UI（プロポーショナル） | 強め（50%） | `TsuburaSans-R50-{Regular,Bold}.ttf` |
+| Tsubura Sans R100 | 文章・UI（プロポーショナル） | とても強い（100%） | `TsuburaSans-R100-{Regular,Bold}.ttf` |
 
 ### 選び方の目安
 
 - **Tsubura Mono と Tsubura Sans**
   - エディタや端末など、文字の縦の位置を揃えたい場面では **Tsubura Mono** を使ってください。
   - ドキュメントやメモ、UI など、英字や句読点の自然な詰まり具合を優先したい場面では **Tsubura Sans** が向いています。
-- **R30 / R40 / R50（丸みの強さ）**
+- **R00〜R100（丸みの強さ）**
+  - 数字は、丸みの半径を英字の縦線の太さに対する割合（%）で表したものです。
   - どの強さもファミリー名を分けてあるため、複数を同時にインストールしてエディタや端末上で見比べられます。
   - 標準的なバランスなら **R40**、すっきりした印象を残したいなら **R30**、丸ゴシックらしい柔らかさを強めたいなら **R50**（線の端がほぼ半円になる丸み）が目安です。
+  - **R20** は角がわずかに取れる程度の丸みです。**R100** は R50 よりさらに丸く、線の端は R50 と同じ半円のまま、□ や E の外側のような大きな角まで丸くなります。
+  - **R00** は角を丸めていない版です。組み合わせ方・大きさ・字の幅は他と同じなので、丸みの有無を比べたいときや、角ばった形が好みの場合に使えます。
 
 ## インストール
 
-[Releases](https://github.com/sakikuroe/tsubura-fonts/releases) から最新の `tsubura-fonts-<バージョン>.zip` をダウンロードして展開し、使いたい `.ttf` ファイルをインストールしてください。
+[Releases](https://github.com/sakikuroe/tsubura-fonts/releases) から使いたいファミリーの zip（例：`TsuburaMono-R40-<バージョン>.zip`）をダウンロードして展開し、中の `.ttf` ファイルをインストールしてください。
 
 - **Windows**：`.ttf` ファイルを選択し、右クリックメニューから「インストール」（全ユーザー向けの場合は「すべてのユーザーに対してインストール」）を選びます。
 - **macOS**：`.ttf` ファイルをダブルクリックし、Font Book で「インストール」を選びます。
